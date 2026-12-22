@@ -286,8 +286,10 @@ Para tiendas con Next.js (App Router, 15.3 o más nuevo). Las que crea
    <LinkClickGuard />
    ```
 
-3. En `app/globals.css`, el color y la protección del click desde antes de que
-   cargue el JavaScript (Chrome y Safari; en Firefox la da `<LinkClickGuard />`):
+3. En `app/globals.css`, el color y la protección del click. **La regla
+   `-webkit-user-drag` no es opcional**: en Safari, `<LinkClickGuard />` solo no
+   alcanza (las fotos pierden el click desde 5 px), y en Chrome protege desde
+   antes de que cargue el JavaScript. Firefox no la tiene: ahí alcanza el componente.
 
    ```css
    :root {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement as h, startTransition, Suspense, use, useState } from 'react';
+import { act, createElement as h, startTransition, Suspense, use, useLayoutEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,10 @@ import { LinkClickGuard, NavigationProgress, onRouterTransitionStart } from '../
 
 /** La página que muestra el router: una promesa sin resolver = todavía no llegó. */
 let irA: (pagina: Promise<string>) => void;
+/** Lo que se ve en cada cuadro: el texto de la página y si está la barra. */
+let cuadros: [string | null, boolean][];
 function Router() {
+  useLayoutEffect(() => void cuadros.push([caja().textContent, barra() !== null]));
   const [pagina, setPagina] = useState<string | Promise<string>>('inicio');
   irA = setPagina;
   return h('main', null, typeof pagina === 'string' ? pagina : use(pagina));
@@ -34,6 +37,7 @@ const barra = () => document.querySelector<HTMLElement>('[data-navigation-progre
 const pasan = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 beforeEach(async () => {
+  cuadros = [];
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   document.body.innerHTML = '<div id="app"></div>';
@@ -61,8 +65,8 @@ describe('NavigationProgress', () => {
     expect(barra()).not.toBeNull();
     expect(caja().textContent).toBe('inicio');
     await llega('ficha');
-    expect(caja().textContent).toBe('ficha');
     expect(barra()).toBeNull();
+    expect(cuadros.at(-1)).toEqual(['ficha', false]); // junto con la página, no un cuadro después
   });
 
   it('si la página llega enseguida no aparece nunca', async () => {
@@ -91,12 +95,62 @@ describe('NavigationProgress', () => {
     expect(barra()).toBeNull();
   });
 
+  it('después de una que no terminó nunca, la siguiente vuelve a mostrar la barra', async () => {
+    await navegar();
+    await pasan(20_000);
+    expect(barra()).toBeNull();
+    const llega = await navegar();
+    await pasan(130);
+    expect(barra()).not.toBeNull();
+    await llega('ficha');
+    expect(barra()).toBeNull();
+  });
+
+  it('el tope se cuenta desde la última navegación', async () => {
+    await navegar();
+    await pasan(14_000);
+    await navegar();
+    await pasan(14_000);
+    expect(barra()).not.toBeNull();
+    await pasan(1_500);
+    expect(barra()).toBeNull();
+  });
+
+  it('cada navegación vuelve a esperar los 120 ms', async () => {
+    const primera = await navegar();
+    await pasan(200);
+    await primera('una');
+    const segunda = await navegar();
+    await pasan(110);
+    expect(barra()).toBeNull();
+    await pasan(20);
+    expect(barra()).not.toBeNull();
+    await segunda('dos');
+    expect(barra()).toBeNull();
+  });
+
+  it('al llegar la página o al desmontar no queda ningún reloj corriendo', async () => {
+    const llega = await navegar();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    await llega('ficha');
+    expect(vi.getTimerCount()).toBe(0);
+    await navegar();
+    await act(async () => root.render(null));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('al desmontar deja de escuchar', async () => {
+    await act(async () => root.render(null));
+    onRouterTransitionStart();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('no ocupa lugar, no recibe clicks y toma el color de la variable', async () => {
     await navegar();
     await pasan(200);
-    const { position, pointerEvents, background } = barra()!.style;
+    const { position, pointerEvents, borderTop } = barra()!.style;
     expect({ position, pointerEvents }).toEqual({ position: 'fixed', pointerEvents: 'none' });
-    expect(background).toBe('var(--navigation-progress-color, currentColor)');
+    expect(borderTop).toBe('3px solid var(--navigation-progress-color, currentColor)');
     expect(barra()!.getAttribute('aria-hidden')).toBe('true');
   });
 

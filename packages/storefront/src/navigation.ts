@@ -12,7 +12,7 @@
  *
  * `react` es peerDependency OPCIONAL: sólo la usa este subpath.
  */
-import { createElement, useEffect, useState, useTransition, type ReactElement } from 'react';
+import { createElement, useEffect, useRef, useState, useTransition, type ReactElement } from 'react';
 
 const EVENTO = 'hermes:navigation-start';
 
@@ -52,22 +52,27 @@ export function NavigationProgress({ delay = 120 }: NavigationProgressProps): Re
   const [, marcar] = useState(0);
   const [visible, setVisible] = useState(false);
 
+  // Los relojes arrancan en el aviso y no en un efecto de `navegando`: si una
+  // navegación no termina nunca, con la siguiente `navegando` ni cambia.
+  const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
+
   useEffect(() => {
-    const alEmpezar = () => empezar(() => marcar((n) => n + 1));
+    const alEmpezar = () => {
+      empezar(() => marcar((n) => n + 1));
+      relojes.current.forEach(clearTimeout);
+      relojes.current = [setTimeout(() => setVisible(true), delay), setTimeout(() => setVisible(false), MAXIMO_MS)];
+    };
     window.addEventListener(EVENTO, alEmpezar);
     return () => window.removeEventListener(EVENTO, alEmpezar);
-  }, []);
+  }, [delay]);
 
   useEffect(() => {
     if (!navegando) return;
-    const mostrar = setTimeout(() => setVisible(true), delay);
-    const soltar = setTimeout(() => setVisible(false), MAXIMO_MS);
     return () => {
-      clearTimeout(mostrar);
-      clearTimeout(soltar);
+      relojes.current.forEach(clearTimeout);
       setVisible(false);
     };
-  }, [navegando, delay]);
+  }, [navegando]);
 
   if (!navegando || !visible) return null;
   return createElement('div', {
@@ -79,11 +84,11 @@ export function NavigationProgress({ delay = 120 }: NavigationProgressProps): Re
       top: 0,
       left: 0,
       right: 0,
-      height: 3,
       zIndex: 2147483647,
       pointerEvents: 'none',
       transformOrigin: '0 50%',
-      background: 'var(--navigation-progress-color, currentColor)',
+      // Un borde y no un fondo: con colores forzados (alto contraste) el fondo no se ve.
+      borderTop: '3px solid var(--navigation-progress-color, currentColor)',
     },
   });
 }
@@ -111,8 +116,9 @@ function animar(el: HTMLElement | null): void {
  * Esto lo cancela en los links. No toca los arrastres propios
  * (`draggable="true"`) ni el de un texto seleccionado.
  *
- * En Chrome y Safari alcanza con `-webkit-user-drag: none` en el CSS, que además
- * vale desde antes de hidratar; Firefox no lo tiene, y por eso está esto.
+ * Va junto con `-webkit-user-drag: none` en el CSS: Safari pierde el click en las
+ * fotos aunque se cancele el arrastre, y en Chrome vale desde antes de hidratar.
+ * Firefox no tiene esa propiedad: ahí alcanza con esto.
  */
 export function LinkClickGuard(): null {
   useEffect(() => {
