@@ -7,6 +7,8 @@ import { LinkClickGuard, NavigationProgress, onRouterTransitionStart } from '@he
 vi.mock('server-only', () => ({}));
 vi.mock('../lib/brand', () => ({ getBrand: async () => ({ name: 'Marca', cssVars: {} }) }));
 vi.mock('../lib/gopersonal', () => ({ getGoPersonal: async () => ({}) }));
+const config = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('../lib/hermes', () => ({ hermes: { config } }));
 vi.mock('../components/GoogleTagManager', () => ({ GoogleTagManager: () => null }));
 vi.mock('../components/header/Header', () => ({ Header: () => null }));
 vi.mock('../components/Footer', () => ({ Footer: () => null }));
@@ -17,18 +19,30 @@ vi.mock('../app/globals.css', () => ({}));
 import RootLayout from '../app/layout';
 import * as instrumentacion from '../instrumentation-client';
 
-/** Los componentes que monta el árbol, a cualquier profundidad. */
-function tipos(n: ReactNode): unknown[] {
-  if (Array.isArray(n)) return n.flatMap(tipos);
+type Elemento = ReactElement<{ children?: ReactNode } & Record<string, unknown>>;
+
+/** Los elementos que monta el árbol, a cualquier profundidad. */
+function elementos(n: ReactNode): Elemento[] {
+  if (Array.isArray(n)) return n.flatMap(elementos);
   if (!isValidElement(n)) return [];
-  const e = n as ReactElement<{ children?: ReactNode }>;
-  return [e.type, ...tipos(e.props.children)];
+  const e = n as Elemento;
+  return [e, ...elementos(e.props.children)];
 }
+const montar = async () => elementos(await RootLayout({ children: null }));
 
 it('el layout monta la barra y la protección del click', async () => {
-  const montados = tipos(await RootLayout({ children: null }));
+  config.get.mockResolvedValue({});
+  const montados = (await montar()).map((e) => e.type);
   expect(montados).toContain(NavigationProgress);
   expect(montados).toContain(LinkClickGuard);
+});
+
+it('la barra toma lo que la marca eligió en Hermes; sin config, la de siempre', async () => {
+  const barra = async () => (await montar()).find((e) => e.type === NavigationProgress)!.props;
+  config.get.mockResolvedValue({ navigation_progress: { enabled: false, color: '#e4002b' } });
+  expect(await barra()).toEqual({ enabled: false, color: '#e4002b' });
+  config.get.mockRejectedValue(new Error('API caída'));
+  expect(await barra()).toEqual({ enabled: true, color: null });
 });
 
 it('Next le avisa a la barra cuando empieza una navegación', () => {

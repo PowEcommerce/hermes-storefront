@@ -1,5 +1,15 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.7.0
+
+- Las tiendas nuevas piden `@hermesecommerce/storefront@^0.7.0`
+  (`navigationProgressFrom`).
+- Templates (demo y skeleton): la **barra de carga** se prende, se apaga y cambia
+  de color desde Hermes, por cliente (`lib/navigation-progress.ts`). Si la marca no
+  eligió un color, sigue `--navigation-progress-color` de `app/globals.css`.
+- Una tienda ya creada queda igual hasta que lo sumes: README de
+  `@hermesecommerce/storefront`, «Barra de carga y clicks».
+
 ## 0.6.0
 
 - Las tiendas nuevas piden `@hermesecommerce/storefront@^0.6.0` (subpath

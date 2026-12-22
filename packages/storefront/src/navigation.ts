@@ -13,6 +13,7 @@
  * `react` es peerDependency OPCIONAL: sólo la usa este subpath.
  */
 import { createElement, useEffect, useRef, useState, useTransition, type ReactElement } from 'react';
+import { hexColor } from './navigation-settings';
 
 const EVENTO = 'hermes:navigation-start';
 
@@ -36,18 +37,25 @@ export function onRouterTransitionStart(): void {
 export interface NavigationProgressProps {
   /** Cuánto tiene que tardar la navegación para mostrar la barra, en ms (default 120). */
   delay?: number;
+  /** `false`: no hay barra. Con `navigationProgressFrom`, lo que la marca eligió en Hermes. */
+  enabled?: boolean;
+  /**
+   * `#RGB` o `#RRGGBB`. Sin color (o con otra cosa), el de `--navigation-progress-color`.
+   */
+  color?: string | null;
 }
 
 /**
  * La barra. No dibuja nada en el servidor, no ocupa lugar ni recibe clicks.
- * Color: la variable CSS `--navigation-progress-color` (sin ella, el del texto).
+ * Color: `color`; sin él, la variable CSS `--navigation-progress-color` (sin
+ * ella, el del texto).
  *
  * El final no se adivina: al empezar la navegación abre su propia transición, y
  * React termina juntas las que empiezan en el mismo gesto. Así se apaga cuando
  * el router muestra la página nueva, la de error, o la anterior si se volvió
  * atrás; y si Next pasa a una carga completa, sigue hasta que se va la página.
  */
-export function NavigationProgress({ delay = 120 }: NavigationProgressProps): ReactElement | null {
+export function NavigationProgress({ delay = 120, enabled = true, color }: NavigationProgressProps): ReactElement | null {
   const [navegando, empezar] = useTransition();
   const [, marcar] = useState(0);
   const [visible, setVisible] = useState(false);
@@ -87,7 +95,7 @@ export function NavigationProgress({ delay = 120 }: NavigationProgressProps): Re
     };
   }, [navegando]);
 
-  if (!navegando || !visible) return null;
+  if (!enabled || !navegando || !visible) return null;
   return createElement('div', {
     ref: animar,
     'aria-hidden': true,
@@ -101,7 +109,7 @@ export function NavigationProgress({ delay = 120 }: NavigationProgressProps): Re
       pointerEvents: 'none',
       transformOrigin: '0 50%',
       // Un borde y no un fondo: con colores forzados (alto contraste) el fondo no se ve.
-      borderTop: '3px solid var(--navigation-progress-color, currentColor)',
+      borderTop: `3px solid ${hexColor(color) ?? 'var(--navigation-progress-color, currentColor)'}`,
     },
   });
 }

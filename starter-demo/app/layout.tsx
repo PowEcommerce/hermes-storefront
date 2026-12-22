@@ -4,6 +4,7 @@ import { Schibsted_Grotesk } from 'next/font/google';
 import { LinkClickGuard, NavigationProgress } from '@hermesecommerce/storefront/navigation';
 import { getBrand } from '@/lib/brand';
 import { getGoPersonal } from '@/lib/gopersonal';
+import { getNavigationProgress } from '@/lib/navigation-progress';
 import { GoPersonal } from '@/components/GoPersonal';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
 import { Header } from '@/components/header/Header';
@@ -33,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const brand = await getBrand();
   const gp = await getGoPersonal();
+  const barra = await getNavigationProgress();
   const style = {
     ...brand.cssVars,
     ...(brand.fontFamily ? { '--brand-font': brand.fontFamily } : {}),
@@ -47,8 +49,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col antialiased">
         {/* Google Tag Manager: sólo si la marca tiene un contenedor (lib/gtm.ts). */}
         <GoogleTagManager />
-        {/* Barra de carga al navegar, y que mover apenas el mouse no pierda el click. */}
-        <NavigationProgress />
+        {/* Barra de carga al navegar (se maneja en Hermes: lib/navigation-progress.ts), y que
+            mover apenas el mouse no pierda el click. */}
+        <NavigationProgress {...barra} />
         <LinkClickGuard />
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] focus:bg-bg focus:p-3">
           Saltar al contenido

@@ -84,8 +84,9 @@ con tu framework, seguí con el quickstart de abajo.
 
 Las tiendas creadas con el generador desde la 0.6.0 muestran una barra fina
 arriba de todo cuando la página siguiente tarda, y no pierden el click si el
-mouse se mueve apenas al tocar un link. El color se cambia con
-`--navigation-progress-color` en `app/globals.css`. Cómo sacarla, y cómo sumarla
+mouse se mueve apenas al tocar un link. Desde la 0.7.0 la marca
+la prende, la apaga y le elige el color en Hermes; si no eligió uno, el color es
+`--navigation-progress-color`, en `app/globals.css`. Cómo sacarla, y cómo sumarla
 a una tienda que ya tenés:
 [README del SDK](../packages/storefront/README.md), «Barra de carga y clicks».
 

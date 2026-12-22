@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { LinkClickGuard, NavigationProgress } from '@hermesecommerce/storefront/navigation';
 import { getBrand } from '@/lib/brand';
 import { getGoPersonal } from '@/lib/gopersonal';
+import { getNavigationProgress } from '@/lib/navigation-progress';
 import { GoPersonal } from '@/components/GoPersonal';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
 import { Header } from '@/components/Header';
@@ -19,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const brand = await getBrand();
   const gp = await getGoPersonal();
+  const barra = await getNavigationProgress();
   const style = {
     ...brand.cssVars,
     ...(brand.fontFamily ? { '--brand-font': brand.fontFamily } : {}),
@@ -33,8 +35,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col font-sans antialiased">
         {/* Google Tag Manager: sólo si la marca tiene un contenedor (lib/gtm.ts). */}
         <GoogleTagManager />
-        {/* Barra de carga al navegar, y que mover apenas el mouse no pierda el click. */}
-        <NavigationProgress />
+        {/* Barra de carga al navegar (se maneja en Hermes: lib/navigation-progress.ts), y que
+            mover apenas el mouse no pierda el click. */}
+        <NavigationProgress {...barra} />
         <LinkClickGuard />
         <Header brand={brand} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>

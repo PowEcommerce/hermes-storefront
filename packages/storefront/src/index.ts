@@ -124,6 +124,8 @@ export type {
   LoadGoPersonalOptions,
   CreateGoPersonalServiceWorkerRouteOptions,
 } from './gopersonal';
+export { navigationProgressFrom } from './navigation-settings';
+export type { NavigationProgressSettings } from './navigation-settings';
 export { SDK_VERSION, DEFAULT_USER_AGENT } from './version';
 export type {
   HandleRevalidateWebhookInput,
