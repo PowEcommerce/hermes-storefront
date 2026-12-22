@@ -3960,6 +3960,19 @@ export interface components {
                 /** @description Servir el service worker de push `/gp-firebase.js` en la raíz del dominio. */
                 push_enabled: boolean;
             };
+            /** @description La barra de carga de la tienda: la línea fina de arriba mientras carga la página siguiente. Sólo `enabled: false` la apaga: sin la clave, o con la config caída, va prendida y con el color de la marca. Validá `color` antes de escribirlo en un estilo. */
+            navigation_progress?: {
+                /**
+                 * @description false = la tienda no muestra la barra.
+                 * @example true
+                 */
+                enabled: boolean;
+                /**
+                 * @description El color de la barra, `#rgb` o `#rrggbb`, o null = el de la marca (el que define el CSS de la tienda).
+                 * @example #e4002b
+                 */
+                color: string | null;
+            };
         };
         Direccion: {
             id: number;

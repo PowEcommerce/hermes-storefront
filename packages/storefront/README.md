@@ -261,7 +261,8 @@ Para tiendas con Next.js (App Router, 15.3 o más nuevo). Las que crea
 
 | | |
 |---|---|
-| `<NavigationProgress />` | Barra fina arriba de todo mientras carga la página siguiente. Aparece sólo si tarda más de 120 ms (`delay`) y se va cuando la página llega, falla o se cancela |
+| `<NavigationProgress />` | Barra fina arriba de todo mientras carga la página siguiente. Aparece sólo si tarda más de 120 ms (`delay`) y se va cuando la página llega, falla o se cancela. `enabled` y `color`: ver abajo |
+| `navigationProgressFrom(config)` | Lo que la marca eligió en Hermes (`storefront/config`) → las props `enabled` y `color`. Se importa de `@hermesecommerce/storefront`, para usarlo en el servidor |
 | `<LinkClickGuard />` | Que mover unos píxeles el mouse al tocar un link o su foto no pierda el click: el navegador lo toma como un arrastre. No toca la selección de texto ni tus `draggable="true"` |
 | `onRouterTransitionStart` | El aviso de Next de que empezó una navegación. Sin él, la barra no aparece |
 
@@ -302,7 +303,26 @@ Para tiendas con Next.js (App Router, 15.3 o más nuevo). Las que crea
    }
    ```
 
-**El color** es `--navigation-progress-color`; sin la variable, el del texto.
+**Que la marca la maneje desde Hermes** (SDK 0.7.0 o más nuevo). En Hermes se
+prende, se apaga y se le elige el color por cliente. Las tiendas que crea el
+generador desde la 0.7.0 ya lo toman; en una que ya tenés, pasale al componente lo
+que dice la config que el layout ya lee (no suma pedidos):
+
+```tsx
+import { navigationProgressFrom } from '@hermesecommerce/storefront';
+
+const barra = navigationProgressFrom(await pow.config.get().catch(() => null));
+
+<NavigationProgress {...barra} />
+```
+
+Sin dato, o con la config caída, queda prendida. Un cambio en Hermes llega con la
+purga del tag `settings`.
+
+**El color**, en orden: `color` (el que eligió la marca), `--navigation-progress-color`
+y, sin la variable, el del texto. Decide tu código: sin esas props, `<NavigationProgress />`
+no mira Hermes y queda como en la 0.6.0; con `enabled={barra.enabled}` solo, la marca
+la prende y la apaga pero el color es siempre el tuyo.
 **Para sacar la barra**, borrá `<NavigationProgress />` y el
 `instrumentation-client.ts`; `<LinkClickGuard />` anda solo.
 

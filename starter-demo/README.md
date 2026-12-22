@@ -195,9 +195,13 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
 - **Barra de carga y clicks.** Si la página siguiente tarda, aparece una barra
   fina arriba de todo (`<NavigationProgress />` en
   [`app/layout.tsx`](./app/layout.tsx); la prende
-  [`instrumentation-client.ts`](./instrumentation-client.ts)). El color es
-  `--navigation-progress-color`, en [`app/globals.css`](./app/globals.css). Para
-  sacarla, borrá el componente y ese archivo. `<LinkClickGuard />` y la regla
+  [`instrumentation-client.ts`](./instrumentation-client.ts)). La marca la
+  prende, la apaga y le elige el color en Hermes (`storefront/config` →
+  `navigation_progress`, leído en
+  [`lib/navigation-progress.ts`](./lib/navigation-progress.ts)); si no eligió uno, el
+  color es `--navigation-progress-color`, en [`app/globals.css`](./app/globals.css).
+  Para que tu color mande siempre, sacale `color` a esas props. Para sacarla,
+  borrá el componente y `instrumentation-client.ts`. `<LinkClickGuard />` y la regla
   `-webkit-user-drag` evitan que mover apenas el mouse al tocar un link lo
   arrastre y se pierda el click.
 - **Google Tag Manager.** Si la marca tiene un contenedor cargado en Hermes

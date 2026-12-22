@@ -9848,6 +9848,29 @@ components:
             - client_id
             - push_enabled
           description: Sólo con la app Go Personal instalada y prendida. Nunca trae el token del catálogo.
+        navigation_progress:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+              description: false = la tienda no muestra la barra.
+              example: true
+            color:
+              type:
+                - string
+                - 'null'
+              pattern: ^#([0-9a-f]{3}|[0-9a-f]{6})$
+              description: >-
+                El color de la barra, `#rgb` o `#rrggbb`, o null = el de la marca (el que define el
+                CSS de la tienda).
+              example: '#e4002b'
+          required:
+            - enabled
+            - color
+          description: >-
+            La barra de carga de la tienda: la línea fina de arriba mientras carga la página
+            siguiente. Sólo `enabled: false` la apaga: sin la clave, o con la config caída, va
+            prendida y con el color de la marca. Validá `color` antes de escribirlo en un estilo.
       required:
         - nest
         - checkout

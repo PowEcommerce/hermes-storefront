@@ -3,7 +3,8 @@ import { act, createElement as h, startTransition, Suspense, use, useLayoutEffec
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LinkClickGuard, NavigationProgress, onRouterTransitionStart } from '../src/navigation';
+import { navigationProgressFrom } from '../src/navigation-settings';
+import { LinkClickGuard, NavigationProgress, onRouterTransitionStart, type NavigationProgressProps } from '../src/navigation';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -200,6 +201,28 @@ describe('NavigationProgress', () => {
     expect({ position, pointerEvents }).toEqual({ position: 'fixed', pointerEvents: 'none' });
     expect(borderTop).toBe('3px solid var(--navigation-progress-color, currentColor)');
     expect(barra()!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  describe('con lo que la marca eligió en Hermes', () => {
+    const con = async (props: NavigationProgressProps) => {
+      await act(async () => root.render(h(Suspense, null, h(NavigationProgress, props), h(Router))));
+      await navegar();
+      await pasan(200);
+      return barra();
+    };
+
+    it('apagada no aparece', async () => {
+      expect(await con(navigationProgressFrom({ navigation_progress: { enabled: false, color: '#e4002b' } }))).toBeNull();
+    });
+
+    it('con color, usa ése y no el de la variable', async () => {
+      const b = await con(navigationProgressFrom({ navigation_progress: { enabled: true, color: '#e4002b' } }));
+      expect(b!.style.borderTop).toBe('3px solid rgb(228, 0, 43)');
+    });
+
+    it.each([null, undefined, 'red;}body{display:none', 'var(--x)'])('color %j: el de la tienda', async (color) => {
+      expect((await con({ color }))!.style.borderTop).toBe('3px solid var(--navigation-progress-color, currentColor)');
+    });
   });
 
   it.each([
