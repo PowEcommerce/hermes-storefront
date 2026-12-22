@@ -218,19 +218,27 @@ mismo del checkout). `gtmFrom` dice qué cargar (null sin contenedor) y
 ```tsx
 import { gtmFrom, gtmScript } from '@hermesecommerce/storefront/gtm';
 
-const gtm = gtmFrom(await hermes.config.get(), { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
-{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm) }} />}
+// Sin el catch, `next build` falla si la API no contesta.
+const config = await hermes.config.get().catch(() => null);
+const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm, { skipPaths: ['/home/preview'] }) }} />}
 ```
 
 | | |
 |---|---|
 | `hosted: true` (hosting de Hermes) | Se pide por la tienda (`/gtg/`, Google Tag Gateway). Si falla, a Google |
 | `hosted: false` | Directo a `googletagmanager.com` |
-| Cuándo | Con el primer gesto, o a los 10 s. En `/checkout`, enseguida |
+| Cuándo | Con el primer gesto, o a los 10 s. Con `gclid`, `gbraid`, `wbraid`, `fbclid` o `utm_…` en la URL, sin esperar el gesto. En `/checkout`, enseguida |
 | Dónde no | `localhost` y `*.hermescdn.app` (salvo con `?gtm_debug=1`) y las rutas de `skipPaths` |
 
-Sólo carga GTM: los eventos de ecommerce los empuja la tienda a
-`window.dataLayer`. Sin `<noscript>` (sin JavaScript no se mide).
+Montado dos veces carga una sola. Sin `<noscript>` (sin JavaScript no se mide).
+Los eventos de ecommerce los empuja la tienda a `window.dataLayer`. Para la
+compra, en la página de vuelta del checkout:
+
+- `gtmPurchaseFrom(session)`, en el servidor: el evento `purchase` de una
+  checkout session, o null si no está paga. Con total y moneda, sin productos.
+- `trackGtmPurchase(purchase)`, en el navegador: lo empuja una sola vez por
+  pedido, aunque se recargue la página.
 
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |

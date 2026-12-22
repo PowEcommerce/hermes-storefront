@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runInNewContext } from 'node:vm';
-import { GTM_GATEWAY_PATH, gtmFrom, gtmScript, type GtmSettings } from '../src/gtm';
+import { GTM_GATEWAY_PATH, gtmFrom, gtmPurchaseFrom, gtmScript, trackGtmPurchase, type GtmSettings } from '../src/gtm';
 
 const ID = 'GTM-ABC1234';
 const conGtm = (gtm: unknown) => ({ checkout: { config: { gtm } } });
@@ -114,6 +114,51 @@ describe('gtmScript', () => {
     }
   });
 
+  it('si llegó de una campaña, no espera el gesto: carga cuando el navegador queda libre', () => {
+    for (const [q, cuantos] of [
+      ['?gclid=x', 1],
+      ['?a=1&gbraid=x', 1],
+      ['?wbraid=x', 1],
+      ['?fbclid=x', 1],
+      ['?utm_source=mail', 1],
+      ['?UTM_Campaign=x', 1],
+      ['?color=rojo', 0],
+      ['?no_gclid=x', 0],
+      ['?q=utm_source', 0],
+    ] as const) {
+      const n = navegador(`https://www.ejemplo.test/remeras${q}`);
+      n.correr(gtmScript(HOSTEADA));
+      expect(n.pedidos, q).toHaveLength(0); // no frena el primer pintado
+      vi.advanceTimersByTime(10);
+      expect(n.pedidos, q).toHaveLength(cuantos);
+      n.gesto('pointerdown');
+      vi.advanceTimersByTime(60_000);
+      expect(n.pedidos, q).toHaveLength(1);
+    }
+  });
+
+  it('montado dos veces carga una sola; dos contenedores distintos, los dos', () => {
+    for (const ruta of ['', 'checkout']) {
+      const n = navegador(`https://www.ejemplo.test/${ruta}`);
+      n.correr(gtmScript(HOSTEADA));
+      n.correr(gtmScript(HOSTEADA));
+      n.gesto('pointerdown');
+      vi.advanceTimersByTime(60_000);
+      expect(n.srcs(), ruta).toEqual([`/gtg/?id=${ID}`]);
+      n.correr(gtmScript({ containerId: 'GTM-OTRO12', gatewayPath: null }));
+      vi.advanceTimersByTime(60_000);
+      expect(n.pedidos, ruta).toHaveLength(2);
+    }
+  });
+
+  it('si el contenedor ya está en la página (pegado a mano), no lo carga', () => {
+    const n = navegador();
+    n.correr(gtmScript(HOSTEADA));
+    n.w.google_tag_manager = { [ID]: {} };
+    vi.advanceTimersByTime(60_000);
+    expect(n.pedidos).toHaveLength(0);
+  });
+
   it('lo que la tienda empujó antes queda, y en orden', () => {
     const n = navegador();
     n.w.dataLayer = [{ event: 'view_item' }];
@@ -154,7 +199,7 @@ describe('gtmScript', () => {
   });
 
   it('en localhost, las previews y la dirección provisoria no mide, salvo con gtm_debug', () => {
-    for (const host of ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://mimarca.hermescdn.app', 'https://x--mimarca.hermescdn.app']) {
+    for (const host of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000', 'https://mimarca.hermescdn.app', 'https://x--mimarca.hermescdn.app']) {
       for (const [q, cuantos] of [['', 0], ['?no_gtm_debug=1', 0], ['?gtm_debug=1', 1], ['?a=1&gtm_debug=x', 1]] as const) {
         const n = navegador(`${host}/checkout${q}`);
         n.correr(gtmScript(HOSTEADA));
@@ -178,5 +223,79 @@ describe('gtmScript', () => {
   it('nada puede cerrar el <script>', () => {
     expect(gtmScript({ containerId: '</script>', gatewayPath: null })).toBe('');
     expect(gtmScript(HOSTEADA, { skipPaths: ['</script><script>alert(1)'] })).not.toMatch(/<\/|<script|<!--/i);
+  });
+});
+
+describe('purchase en la vuelta del checkout', () => {
+  const PAGA = { status: 'completed', payment_status: 'paid', order_id: 987, amount: 45999.9, currency: 'ARS' };
+
+  it('sólo con la sesión pagada; con el id del pedido como transaction_id', () => {
+    expect(gtmPurchaseFrom(PAGA)).toEqual({
+      event: 'purchase',
+      ecommerce: { transaction_id: '987', value: 45999.9, currency: 'ARS' },
+    });
+    for (const cambio of [
+      { payment_status: 'pending' },
+      { payment_status: 'failed' },
+      { payment_status: 'canceled' },
+      { payment_status: null },
+      { status: 'open' },
+      { status: 'expired' },
+      { order_id: null },
+      { amount: null },
+      { amount: NaN },
+      { currency: null },
+    ])
+      expect(gtmPurchaseFrom({ ...PAGA, ...cambio }), JSON.stringify(cambio)).toBeNull();
+  });
+
+  /** Una carga de la página: módulo nuevo (memoria vacía), storage compartido. */
+  const storage = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  const carga = async (local: unknown, sesion: unknown = storage()) => {
+    vi.resetModules();
+    const w = { localStorage: local, sessionStorage: sesion } as { dataLayer?: Array<Record<string, any>> };
+    vi.stubGlobal('window', w);
+    const { trackGtmPurchase: medir } = await import('../src/gtm');
+    return { medir, compras: () => (w.dataLayer ?? []).filter((e) => e.event === 'purchase') };
+  };
+  const compra = gtmPurchaseFrom(PAGA)!;
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('una sola vez: ni el efecto repetido, ni recargar, ni otra pestaña', async () => {
+    const local = storage();
+    const a = await carga(local);
+    expect(a.medir(compra)).toBe(true);
+    expect(a.medir(compra)).toBe(false);
+    expect(a.compras()).toHaveLength(1);
+    expect(a.compras()[0]).toMatchObject(compra);
+    a.compras()[0].eventCallback(); // GTM lo procesó
+    const b = await carga(local);
+    expect(b.medir(compra)).toBe(false);
+    expect(b.compras()).toHaveLength(0);
+    expect(b.medir({ ...compra, ecommerce: { ...compra.ecommerce, transaction_id: '988' } })).toBe(true);
+  });
+
+  it('si se fue antes de que GTM lo procesara, sale la próxima vez', async () => {
+    const local = storage();
+    await carga(local).then((a) => a.medir(compra));
+    expect((await carga(local)).medir(compra)).toBe(true);
+  });
+
+  it('si ya lo midió la confirmación del checkout en esta pestaña, no lo repite', async () => {
+    const sesion = storage();
+    sesion.setItem('purchase-enviado-987', '1');
+    expect((await carga(storage(), sesion)).medir(compra)).toBe(false);
+  });
+
+  it('sin storage (bloqueado) o en el servidor no tira', async () => {
+    const roto = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('bloqueado'); } };
+    const a = await carga(roto, roto);
+    expect(a.medir(compra)).toBe(true);
+    expect(() => a.compras()[0].eventCallback()).not.toThrow();
+    vi.unstubAllGlobals();
+    expect(trackGtmPurchase(compra)).toBe(false);
   });
 });

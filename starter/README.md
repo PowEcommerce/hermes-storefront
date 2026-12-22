@@ -188,9 +188,10 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
   en la primera carga: GTM se baja con el primer gesto de la persona (o a los 10
   segundos). Hosteada en Hermes, se pide por el dominio de la tienda (`/gtg/`,
   Google Tag Gateway), con Google de respaldo. No mide en `localhost` ni en
-  `*.hermescdn.app`: para probar ahí, agregá `?gtm_debug=1`. Los eventos de
-  ecommerce (`view_item`, `add_to_cart`…) **no vienen**: ver la guía de agencias,
-  «Google Tag Manager». Sin contenedor: nada.
+  `*.hermescdn.app`: para probar ahí, agregá `?gtm_debug=1`. La compra
+  (`purchase`) ya la manda `/checkout/vuelta`, una vez y sólo con el pago
+  acreditado. Los demás eventos de ecommerce (`view_item`, `add_to_cart`…) **no
+  vienen**: ver la guía de agencias, «Google Tag Manager». Sin contenedor: nada.
 - **Buscador inteligente** (app `buscador-inteligente` del App Store de Hermes).
   El header pregunta `hermes.catalog.searchEnabled()` (nunca tira; tag
   `settings`, así prender o apagar la app se ve al toque). Prendida: panel con

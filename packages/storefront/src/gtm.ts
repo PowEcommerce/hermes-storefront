@@ -18,9 +18,15 @@
  *
  * NO PESA EN LA PRIMERA CARGA: GTM recién se pide con el primer gesto de la
  * persona (toque, tecla, mouse o scroll de la página) y cuando el navegador
- * queda libre, o a los 10 segundos si no toca nada. En `/checkout` se pide
- * enseguida. Lo que se empuje antes a `window.dataLayer` queda en el array y GTM
- * lo procesa al llegar, en orden.
+ * queda libre, o a los 10 segundos si no toca nada. Si llegó de una campaña
+ * (`gclid`, `utm_…` en la URL) no espera el gesto: si el primero fuera tocar un
+ * link, GTM ya vería la URL siguiente y la campaña se perdería. En `/checkout` se
+ * pide enseguida. Lo que se empuje antes a `window.dataLayer` queda en el array y
+ * GTM lo procesa al llegar, en orden; si la persona se va antes, se pierde.
+ *
+ * LA COMPRA. Con `return_url`, quien paga vuelve a la tienda sin pasar por la
+ * confirmación del checkout: el `purchase` lo manda la tienda, con
+ * `gtmPurchaseFrom` (en el servidor) y `trackGtmPurchase` (en el navegador).
  */
 
 /** La ruta que atiende el hosting de Hermes. La barra final es obligatoria. */
@@ -37,7 +43,7 @@ export interface GtmSettings {
   /** El contenedor (`GTM-…`). */
   containerId: string;
   /** `/gtg/` si la tienda está hosteada en Hermes; null = directo de Google. */
-  gatewayPath: string | null;
+  gatewayPath: typeof GTM_GATEWAY_PATH | null;
 }
 
 /**
@@ -89,9 +95,14 @@ const enScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
  * El texto del `<script>` inline que carga GTM.
  *
  * ```tsx
- * const gtm = gtmFrom(await hermes.config.get(), { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
- * {gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm) }} />}
+ * // Sin el catch, `next build` falla si la API no contesta.
+ * const config = await hermes.config.get().catch(() => null);
+ * const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+ * {gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm, { skipPaths: ['/home/preview'] }) }} />}
  * ```
+ *
+ * Montado dos veces carga una sola, y no carga si el contenedor ya está en la
+ * página (`google_tag_manager`), por ejemplo pegado a mano.
  *
  * No carga en `localhost` ni en `*.hermescdn.app` (previews y dirección
  * provisoria), para no ensuciar la medición con pruebas. Para probar ahí,
@@ -104,20 +115,99 @@ export function gtmScript(settings: GtmSettings, options: GtmScriptOptions = {})
   // recién cuando la persona lo permita») y no tocar nada más.
   const cargar = snippet(settings);
   return (
-    '(function(){window.dataLayer=window.dataLayer||[];var L=location;' +
+    '(function(){window.dataLayer=window.dataLayer||[];var L=location,' +
+    // Una sola vez por página, aunque el componente quede montado dos veces.
+    `I='${settings.containerId}',M=window.__hermesGtm=window.__hermesGtm||{};if(M[I])return;M[I]=1;` +
     `if(${enScript(options.skipPaths ?? [])}.indexOf(L.pathname.replace(/(.)\\/+$/,'$1'))>=0)return;` +
     "if(/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$|\\.hermescdn\\.app$/.test(L.hostname)&&!/[?&]gtm_debug(=|&|$)/.test(L.search))return;" +
-    `function ins(){${cargar}}` +
+    `function ins(){if(window.google_tag_manager&&window.google_tag_manager[I])return;${cargar}}` +
     // El checkout no espera: ahí están las conversiones.
     'if(/^\\/checkout(\\/|$)/.test(L.pathname)){ins();return;}' +
     "var h=false,t=null,e=['pointerdown','touchstart','keydown','scroll','mousemove'];" +
     // El gesto no baja el script: lo pide para cuando el navegador quede libre,
     // así no se pisa con el toque siguiente.
     "function ocio(){if(typeof requestIdleCallback==='function'){requestIdleCallback(ins,{timeout:2000});}else{setTimeout(ins,1);}}" +
+    'if(/[?&](gclid|gbraid|wbraid|fbclid|utm_[a-z_]+)=/i.test(L.search)){ocio();return;}' +
     // El scroll de un carrusel que se acomoda solo no es un gesto.
     "function go(v){if(h||(v&&v.type==='scroll'&&v.target!==document))return;h=true;clearTimeout(t);" +
     'for(var k=0;k<e.length;k++){removeEventListener(e[k],go,true);}ocio();}' +
     'for(var k=0;k<e.length;k++){addEventListener(e[k],go,{capture:true,passive:true});}' +
     `t=setTimeout(go,${TOPE_MS});})();`
   );
+}
+
+/** Lo que hace falta de la checkout session (`hermes.checkoutSessions.get`). */
+export interface GtmPaidSession {
+  status: string;
+  payment_status: string | null;
+  order_id: number | null;
+  amount: number | null;
+  currency: string | null;
+}
+
+/** El evento `purchase` de GA4, listo para el `dataLayer`. */
+export interface GtmPurchase {
+  event: 'purchase';
+  ecommerce: {
+    /** `String(order_id)`: el mismo que mandan el checkout y el servidor de Hermes. */
+    transaction_id: string;
+    value: number;
+    currency: string;
+    [campo: string]: unknown;
+  };
+}
+
+/**
+ * La checkout session → el `purchase`, o null si no está pagada (pendiente,
+ * rechazada, vencida). Va en el SERVIDOR, con la sesión leída con el token
+ * privado: nunca con lo que dice la query.
+ *
+ * `value` es el total del pedido (`amount`). Sin `items`: la sesión no los trae.
+ */
+export function gtmPurchaseFrom(session: GtmPaidSession): GtmPurchase | null {
+  const { status, payment_status, order_id, amount, currency } = session;
+  if (status !== 'completed' || payment_status !== 'paid') return null;
+  if (!order_id || typeof amount !== 'number' || !Number.isFinite(amount) || !currency) return null;
+  return { event: 'purchase', ecommerce: { transaction_id: String(order_id), value: amount, currency } };
+}
+
+/** Las compras empujadas en ESTA carga de la página (StrictMode, un efecto que corre de nuevo). */
+const empujadas = new Set<string>();
+
+type Guardado = 'localStorage' | 'sessionStorage';
+const GUARDADOS: Guardado[] = ['localStorage', 'sessionStorage'];
+
+/**
+ * Empuja el `purchase` al `dataLayer` una sola vez por pedido: ni recargar ni
+ * abrir la página en otra pestaña lo repiten. Va en el navegador. Devuelve si lo
+ * empujó; nunca tira.
+ *
+ * La marca se guarda recién cuando GTM lo procesó: si la persona se fue antes,
+ * sale la próxima vez que abra la página. Es la misma marca que deja la
+ * confirmación del checkout, así que si la compra ya se midió ahí no se repite.
+ */
+export function trackGtmPurchase(purchase: GtmPurchase): boolean {
+  if (typeof window === 'undefined') return false;
+  const id = purchase?.ecommerce?.transaction_id;
+  if (!id || empujadas.has(id)) return false;
+  const clave = `purchase-enviado-${id}`;
+  const enCada = (f: (s: Storage) => unknown) =>
+    GUARDADOS.some((g) => {
+      try {
+        return f(window[g]);
+      } catch {
+        return false; // Sin storage: a lo sumo se repite, y GA4 lo cuenta una vez.
+      }
+    });
+  if (enCada((s) => s.getItem(clave))) return false;
+  empujadas.add(id);
+  const w = window as unknown as { dataLayer?: unknown[] };
+  const dataLayer = (w.dataLayer = w.dataLayer ?? []);
+  dataLayer.push({ ecommerce: null });
+  dataLayer.push({
+    ...purchase,
+    eventCallback: () => void enCada((s) => void s.setItem(clave, '1')),
+    eventTimeout: 2000,
+  });
+  return true;
 }

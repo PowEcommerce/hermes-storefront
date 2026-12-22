@@ -9,6 +9,8 @@
   el primer gesto, así que no pesa en la primera carga. En el hosting de Hermes
   se pide por el dominio de la tienda (Google Tag Gateway). La CSP suma los hosts
   de Google. Sin contenedor: nada cambia.
+  `/checkout/vuelta` manda la compra (`purchase`), una sola vez y sólo con el
+  pago acreditado.
 - Templates (demo y skeleton): **Go Personal** (app `gopersonal` del App Store
   de Hermes).
   - Con la app prendida y el client id cargado: el layout carga el SDK de Go

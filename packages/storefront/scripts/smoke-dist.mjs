@@ -102,5 +102,8 @@ for (const g of [await import('../dist/gtm.js'), require('../dist/gtm.cjs')]) {
   assert.deepEqual(gtm, { containerId: 'GTM-ABC1234', gatewayPath: '/gtg/' });
   assert.match(g.gtmScript(gtm), /GTM-ABC1234/);
   assert.equal(g.gtmFrom({ checkout: null }, { hosted: true }), null);
+  const compra = g.gtmPurchaseFrom({ status: 'completed', payment_status: 'paid', order_id: 1, amount: 2, currency: 'ARS' });
+  assert.equal(compra.ecommerce.transaction_id, '1');
+  assert.equal(g.trackGtmPurchase(compra), false); // sin navegador
 }
 console.log('gtm: OK');

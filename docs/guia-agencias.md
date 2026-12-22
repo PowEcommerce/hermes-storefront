@@ -594,16 +594,19 @@ sin tocar código ni volver a publicar. Sin contenedor no se carga nada.
 - **Hosteada en otro lado**, mide igual, con el script directo de Google.
 - **No frena la carga**: GTM se baja con el primer gesto de la persona (toque,
   scroll, mouse o tecla), o a los 10 segundos. Quien se va antes sin tocar nada
-  no se cuenta.
+  no se cuenta. Si llegó de una campaña (`gclid`, `gbraid`, `wbraid`, `fbclid` o
+  `utm_…` en la dirección) no espera el gesto, y en `/checkout/…` tampoco.
 - **No mide en `localhost` ni en `*.hermescdn.app`** (previews y dirección
   provisoria), para que tus pruebas no se mezclen con las visitas reales. Para
-  probar ahí, agregá `?gtm_debug=1` a la dirección.
+  probar ahí, agregá `?gtm_debug=1` a la dirección. Las previews de otro hosting
+  (`*.vercel.app`, `*.netlify.app`…) **sí miden**: filtralas en el contenedor.
 
-**No pegues también el código de GTM a mano**: mediría todo dos veces.
+**No pegues también el código de GTM a mano**: podría medir todo dos veces.
 
 **Los eventos de ecommerce los manda tu tienda.** Hermes carga GTM, pero no sabe
 qué pantalla armaste. Empujalos a `window.dataLayer`; si GTM todavía no cargó,
-quedan guardados y salen cuando carga.
+quedan guardados y salen cuando carga. Lo guardado vive en la página: si la
+persona se va antes de que GTM cargue (cierra, o un link que recarga), se pierde.
 
 | Evento | Quién lo manda |
 |---|---|
@@ -611,19 +614,68 @@ quedan guardados y salen cuando carga.
 | `view_item` | La tienda: ficha de producto |
 | `add_to_cart`, `remove_from_cart`, `view_cart` | La tienda: carrito |
 | `begin_checkout` | La tienda: al ir a pagar, antes de redirigir al checkout |
-| `add_shipping_info`, `add_payment_info`, `purchase` | El checkout de Pow. **No mandes `purchase` en la página de «gracias»**: contaría cada venta dos veces |
+| `add_shipping_info`, `add_payment_info` | El checkout de Pow. Con checkout propio, tu tienda |
+| `purchase` | **La página a la que vuelve el comprador**, una sola vez: ver abajo |
 
-Cada línea del carrito y la respuesta de agregar ya traen `ga4_item`, el producto
-con el formato que pide Google:
+Cada línea del carrito y la respuesta de agregar (`POST /api/v2/cart/add`) traen
+`ga4_item`, el producto con el formato que pide Google. El navegador no llama a
+la API, así que **tu Server Action tiene que devolverlo** (la del template no lo
+hace: sumá `ga4_item: data.ga4_item` a su respuesta). Puede venir `null`.
 
 ```ts
-window.dataLayer = window.dataLayer || [];
-window.dataLayer.push({ ecommerce: null });
-window.dataLayer.push({
-  event: 'add_to_cart',
-  ecommerce: { currency: 'ARS', value: ga4_item.price * ga4_item.quantity, items: [ga4_item] },
-});
+// En un client component.
+import type { Schema } from '@hermesecommerce/storefront';
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+  }
+}
+
+export function medirAgregado(ga4_item: Schema<'CarritoGa4Item'> | null | undefined) {
+  if (!ga4_item) return;
+  window.dataLayer = window.dataLayer ?? [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({
+    event: 'add_to_cart',
+    ecommerce: { currency: 'ARS', value: ga4_item.price * ga4_item.quantity, items: [ga4_item] },
+  });
+}
 ```
+
+**La compra (`purchase`).** Depende de cómo cobrás:
+
+- **Checkout hosteado con `return_url`** (lo normal): el comprador vuelve directo
+  a tu tienda, así que lo manda tu página de vuelta. Las tiendas creadas con el
+  generador desde la 0.5.0 ya lo hacen en `/checkout/vuelta`. Si armaste la tuya:
+
+  ```tsx
+  // En el servidor, con la sesión leída con el token privado. Nunca con la query.
+  import { gtmPurchaseFrom } from '@hermesecommerce/storefront/gtm';
+  const purchase = gtmPurchaseFrom(await hermes.checkoutSessions.get(id)); // null si no está paga
+
+  // En un client component que recibe `purchase`.
+  import { trackGtmPurchase } from '@hermesecommerce/storefront/gtm';
+  useEffect(() => {
+    if (purchase) trackGtmPurchase(purchase);
+  }, [purchase]);
+  ```
+
+  Sale sólo con el pago acreditado y no se repite al recargar. Lleva el número de
+  pedido (`transaction_id`), el total con envío (`value`) y la moneda. **No lleva
+  los productos**: la sesión no los trae. Un pago pendiente (transferencia,
+  efectivo) no se mide en el navegador, salvo que el comprador vuelva a abrir la
+  página cuando ya se acreditó.
+- **Checkout hosteado sin `return_url`**: lo manda la confirmación del checkout.
+  No hagas nada.
+- **Checkout propio** ([6 (b)](#b-checkout-propio)): lo mandás vos en tu
+  confirmación, cuando la API dice que el pedido está pago. Podés usar
+  `trackGtmPurchase` con tu propio evento, que sí puede llevar `items`:
+  `{ event: 'purchase', ecommerce: { transaction_id: String(order_id), value, currency, items } }`.
+
+El `transaction_id` tiene que ser siempre el número de pedido, como texto. Es el
+mismo que usa Pow cuando también manda la compra desde el servidor: con el mismo
+número, Google Analytics la cuenta una vez.
 
 **Si tu tienda ya existe**, actualizá `@hermesecommerce/storefront` a 0.5.0 o
 más nueva y sumá esto al principio del `<body>` del layout:
@@ -631,14 +683,35 @@ más nueva y sumá esto al principio del `<body>` del layout:
 ```tsx
 import { gtmFrom, gtmScript } from '@hermesecommerce/storefront/gtm';
 
-const gtm = gtmFrom(await hermes.config.get(), { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+// Sin el catch, `next build` falla si la API no contesta.
+const config = await hermes.config.get().catch(() => null);
+const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
 
-{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm) }} />}
+{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm, { skipPaths: ['/home/preview'] }) }} />}
 ```
 
-Si tu CSP es obligatoria, sumale los hosts de Google (`GOOGLE_TAGS` en
-`lib/security-headers.ts` del starter) y los de los píxeles que cargues adentro
-del contenedor.
+`skipPaths` son las rutas donde no se mide: `/home/preview` es la vista previa del
+editor de inicio. Sumá también el `purchase` de la vuelta (arriba).
+
+**Si tu CSP es obligatoria** (no `Report-Only`):
+
+- El `<script>` es inline: necesita `'unsafe-inline'` o su `nonce`. Con `nonce`,
+  sumá `'strict-dynamic'` para que pueda cargar GTM.
+- Partí de `GOOGLE_TAGS` en `lib/security-headers.ts` del template: cubre GTM,
+  Analytics y las conversiones de Google Ads más comunes.
+- Lo que **no** cubre: `https://pagead2.googlesyndication.com` y
+  `https://*.google.com` (Ads y audiencias), y los dominios de Google de otros
+  países (`www.google.com.uy`…).
+- El modo Vista previa de GTM pide además `https://tagmanager.google.com`,
+  `https://fonts.googleapis.com`, `https://fonts.gstatic.com`,
+  `https://ssl.gstatic.com` y `https://www.gstatic.com`.
+- Los píxeles que cargues adentro del contenedor (Meta, TikTok, mapas de calor)
+  piden sus propios hosts.
+- Las variables «JavaScript personalizado» de GTM piden `'unsafe-eval'`: mejor
+  usá plantillas personalizadas.
+
+La lista completa está en la
+[guía de CSP de Google](https://developers.google.com/tag-platform/security/guides/csp).
 
 **Para comprobarlo**: abrí la tienda, tocá la pantalla y en la pestaña Red del
 navegador buscá `gtg/?id=GTM-…` (o `gtm.js` si está hosteada afuera). También
@@ -740,9 +813,15 @@ storefront que Pow tiene configurado para la marca.
 
    ```json
    { "cart_token": "crt_…",
-     "return_url": "https://tienda.agencia.com/gracias",
+     "return_url": "https://tienda.agencia.com/checkout/vuelta",
      "cancel_url": "https://tienda.agencia.com/carrito" }
    ```
+
+   **Rutas reservadas.** En el hosting de Hermes, `/checkout` y todo lo de abajo
+   son del checkout de Pow, menos **`/checkout/vuelta`**, que es de tu tienda. Es
+   la que usan las tiendas creadas con el generador, y la que conviene: ahí GTM
+   carga enseguida y no se pierde la compra. También sirve cualquier ruta fuera de
+   `/checkout`.
 
    `return_url` y `cancel_url` son **opcionales** (cada una por separado).
    Si las mandás: https, sin puerto ni credenciales, y el host tiene que
@@ -806,6 +885,9 @@ identificación, envío con cotización y sucursales, facturación, medios de pa
 y pago con Mercado Pago / saldo MP / medios offline, con `X-Idempotency-Key`).
 Es más trabajo y más responsabilidad (datos de pago, errores de pasarela, 3DS);
 hablalo con Pow antes de encararlo. Todo está en la spec (tag **Checkout**).
+
+En el hosting de Hermes, armalo **fuera de `/checkout`** (por ejemplo `/pagar`):
+esa ruta es del checkout de Pow y la tuya no se vería.
 
 ---
 
