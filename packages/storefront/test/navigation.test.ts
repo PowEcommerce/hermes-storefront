@@ -8,11 +8,16 @@ import { LinkClickGuard, NavigationProgress, onRouterTransitionStart } from '../
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** La página que muestra el router: una promesa sin resolver = todavía no llegó. */
-let irA: (pagina: Promise<string>) => void;
+let irA: (pagina: string | Promise<string>) => void;
 /** Lo que se ve en cada cuadro: el texto de la página y si está la barra. */
 let cuadros: [string | null, boolean][];
+/** Lo que hace una página apenas se dibuja (un redirect). */
+let alDibujar: ((pagina: string | null) => void) | undefined;
 function Router() {
-  useLayoutEffect(() => void cuadros.push([caja().textContent, barra() !== null]));
+  useLayoutEffect(() => {
+    cuadros.push([caja().textContent, barra() !== null]);
+    alDibujar?.(caja().textContent);
+  });
   const [pagina, setPagina] = useState<string | Promise<string>>('inicio');
   irA = setPagina;
   return h('main', null, typeof pagina === 'string' ? pagina : use(pagina));
@@ -38,6 +43,7 @@ const pasan = (ms: number) => act(async () => void (await vi.advanceTimersByTime
 
 beforeEach(async () => {
   cuadros = [];
+  alDibujar = undefined;
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   document.body.innerHTML = '<div id="app"></div>';
@@ -129,12 +135,54 @@ describe('NavigationProgress', () => {
     expect(barra()).toBeNull();
   });
 
-  it('al llegar la página o al desmontar no queda ningún reloj corriendo', async () => {
+  it('después de volver atrás (en caché, un solo render), la siguiente espera igual los 120 ms', async () => {
+    // Adentro de `popstate` React resuelve la transición en el acto (mira
+    // `window.event`): `navegando` no llega a cambiar.
+    vi.stubGlobal('event', new PopStateEvent('popstate'));
+    await act(async () =>
+      startTransition(() => {
+        onRouterTransitionStart();
+        irA('listado');
+      }),
+    );
+    vi.stubGlobal('event', undefined);
+    expect(caja().textContent).toBe('listado');
+    await pasan(500);
+    expect(barra()).toBeNull();
+
     const llega = await navegar();
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(barra()).toBeNull();
+    await pasan(110);
+    expect(barra()).toBeNull();
+    await pasan(20);
+    expect(barra()).not.toBeNull();
     await llega('ficha');
-    expect(vi.getTimerCount()).toBe(0);
+    expect(cuadros.some(([pagina, conBarra]) => pagina === 'ficha' && conBarra)).toBe(false);
+  });
+
+  it('una página que al llegar redirige a otra que tarda: la barra vuelve a los 120 ms', async () => {
+    const llega = await navegar();
+    await pasan(50);
+    let segunda!: (html: string) => void;
+    alDibujar = (pagina) => {
+      if (pagina !== 'redirige') return;
+      alDibujar = undefined;
+      startTransition(() => {
+        onRouterTransitionStart();
+        irA(new Promise<string>((r) => (segunda = r)));
+      });
+    };
+    await llega('redirige');
+    await pasan(130);
+    expect(barra()).not.toBeNull();
+    await act(async () => segunda('destino'));
+    expect(caja().textContent).toBe('destino');
+    expect(barra()).toBeNull();
+  });
+
+  it('al desmontar no queda ningún reloj corriendo', async () => {
     await navegar();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
     await act(async () => root.render(null));
     expect(vi.getTimerCount()).toBe(0);
   });

@@ -55,21 +55,34 @@ export function NavigationProgress({ delay = 120 }: NavigationProgressProps): Re
   // Los relojes arrancan en el aviso y no en un efecto de `navegando`: si una
   // navegación no termina nunca, con la siguiente `navegando` ni cambia.
   const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Una navegación que se resuelve en un solo render (atrás, en caché) no pasa
+  // por `navegando`: sin esto, su reloj dejaría la barra prendida para la
+  // siguiente, que aparecería de golpe.
+  const enCurso = useRef(false);
 
   useEffect(() => {
     const alEmpezar = () => {
       empezar(() => marcar((n) => n + 1));
       relojes.current.forEach(clearTimeout);
-      relojes.current = [setTimeout(() => setVisible(true), delay), setTimeout(() => setVisible(false), MAXIMO_MS)];
+      relojes.current = [
+        setTimeout(() => enCurso.current && setVisible(true), delay),
+        setTimeout(() => setVisible(false), MAXIMO_MS),
+      ];
     };
     window.addEventListener(EVENTO, alEmpezar);
-    return () => window.removeEventListener(EVENTO, alEmpezar);
+    return () => {
+      window.removeEventListener(EVENTO, alEmpezar);
+      relojes.current.forEach(clearTimeout);
+    };
   }, [delay]);
 
   useEffect(() => {
     if (!navegando) return;
+    enCurso.current = true;
+    // No corta los relojes: si una navegación termina en otra (un redirect), ya
+    // son los de la siguiente. Con `enCurso` en false, no hacen nada.
     return () => {
-      relojes.current.forEach(clearTimeout);
+      enCurso.current = false;
       setVisible(false);
     };
   }, [navegando]);
