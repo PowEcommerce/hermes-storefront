@@ -49,11 +49,11 @@ export interface GtmList {
 export const GTM_SEARCH_LIST: GtmList = { id: 'search_results', name: 'SEARCH RESULTS' };
 
 /**
- * El `item_brand` de la tienda: su tenant (`HERMES_TENANT`), sin `-staging` ni
- * `-outlet`. Es el que ya trae el `ga4_item` del carrito.
+ * El `item_brand` de la tienda: su tenant (`HERMES_TENANT`), sin `-outlet`.
+ * Es el que ya trae el `ga4_item` del carrito.
  */
 export const gtmBrandFrom = (tenant: string | null | undefined): string =>
-  (tenant ?? '').trim().replace(/-staging$/, '').replace(/-outlet$/, '');
+  (tenant ?? '').trim().replace(/-outlet$/, '');
 
 type Precios = {
   non_formatted_price?: number | null;

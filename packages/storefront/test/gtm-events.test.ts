@@ -67,9 +67,9 @@ const LISTA = { id: 'blazers', name: 'Blazers' };
 const enLista = gtmViewItemListFrom([DEL_LISTADO, DEL_BUSCADOR], { brand: 'mimarca', list: LISTA, startIndex: 24 })!;
 
 describe('gtmBrandFrom', () => {
-  it('el tenant, sin el sufijo de staging ni de outlet', () => {
+  it('el tenant, sin el sufijo de outlet', () => {
     expect(gtmBrandFrom(' mimarca ')).toBe('mimarca');
-    expect(gtmBrandFrom('mimarca-outlet-staging')).toBe('mimarca');
+    expect(gtmBrandFrom('mimarca-outlet')).toBe('mimarca');
     expect(gtmBrandFrom(undefined)).toBe('');
   });
 });
