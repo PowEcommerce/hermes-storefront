@@ -42,6 +42,29 @@ export const GO_PERSONAL = ['https://*.gopersonal.ai', 'https://*.goshops.ai'];
 const FIREBASE_SCRIPTS = ['https://www.gstatic.com'];
 const FIREBASE_CONNECT = ['https://*.googleapis.com'];
 
+/**
+ * Google Tag Manager, Analytics y Ads (components/GoogleTagManager.tsx). Los
+ * tags de terceros que se carguen adentro del contenedor (píxeles, mapas de
+ * calor) necesitan sus propios hosts.
+ */
+export const GOOGLE_TAGS = {
+  script: ['https://*.googletagmanager.com', 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://www.google.com'],
+  // Imágenes y conexiones: los hits de medición y de conversiones.
+  hits: [
+    'https://*.googletagmanager.com',
+    'https://*.google-analytics.com',
+    'https://*.analytics.google.com',
+    'https://analytics.google.com', // el comodín no lo cubre
+    'https://*.g.doubleclick.net',
+    'https://ad.doubleclick.net',
+    'https://www.googleadservices.com',
+    'https://google.com',
+    'https://www.google.com',
+    'https://www.google.com.ar',
+  ],
+  frame: ['https://www.googletagmanager.com', 'https://td.doubleclick.net'],
+};
+
 /** Iframes que deja pasar el sanitizado del HTML del backoffice (lib/sanitize.ts). */
 const VIDEOS = ['https://www.youtube.com', 'https://youtube.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'];
 
@@ -74,7 +97,7 @@ const unicos = (xs: Array<string | null>) => [...new Set(xs.filter((x): x is str
 /**
  * La Content-Security-Policy. Compatible con Next (App Router mete scripts y
  * estilos inline, por eso `'unsafe-inline'`; en dev además `'unsafe-eval'` y el
- * websocket del HMR), Mercado Pago, Go Personal, los CDN de imágenes y la API de Hermes.
+ * websocket del HMR), Mercado Pago, Go Personal, Google Tag Manager, los CDN de imágenes y la API de Hermes.
  * Hosts extra por env: `HERMES_CSP_IMG_HOSTS` y `HERMES_CSP_CONNECT_HOSTS`
  * (separados por coma).
  */
@@ -97,13 +120,14 @@ export function contentSecurityPolicy(env: Env = process.env, opts: OpcionesDeHe
       ...MERCADO_PAGO,
       ...GO_PERSONAL,
       ...FIREBASE_SCRIPTS,
+      ...GOOGLE_TAGS.script,
     ],
     'style-src': ["'self'", "'unsafe-inline'", ...GO_PERSONAL],
     'img-src': [
       "'self'",
       'data:',
       'blob:',
-      ...unicos([...IMAGE_HOSTS, ...GO_PERSONAL, ...lista(env.HERMES_CSP_IMG_HOSTS)]),
+      ...unicos([...IMAGE_HOSTS, ...GO_PERSONAL, ...GOOGLE_TAGS.hits, ...lista(env.HERMES_CSP_IMG_HOSTS)]),
     ],
     'font-src': ["'self'", 'data:'],
     'connect-src': unicos([
@@ -112,10 +136,11 @@ export function contentSecurityPolicy(env: Env = process.env, opts: OpcionesDeHe
       ...MERCADO_PAGO,
       ...GO_PERSONAL,
       ...FIREBASE_CONNECT,
+      ...GOOGLE_TAGS.hits,
       ...lista(env.HERMES_CSP_CONNECT_HOSTS),
       ...(dev ? ['ws:', 'wss:'] : []),
     ]),
-    'frame-src': ["'self'", ...VIDEOS, ...MERCADO_PAGO],
+    'frame-src': ["'self'", ...VIDEOS, ...MERCADO_PAGO, ...GOOGLE_TAGS.frame],
   };
   return Object.entries(directivas)
     .map(([k, v]) => `${k} ${v.join(' ')}`)

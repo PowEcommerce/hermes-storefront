@@ -3,10 +3,13 @@
 // tags (`products`, `category-<slug>`) y se purgan con storefront/revalidate.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { gtmViewItemListFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { cardFromListado, elegidos, facetasDe, paginas, queryDeLaUrl } from '@/lib/catalog';
 import { esNoEncontrado } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { Breadcrumb } from '@/components/Breadcrumb';
+import { MedirListado } from '@/components/Medir';
 import { Pagination } from '@/components/Pagination';
 import { ProductGrid } from '@/components/ProductCard';
 import { Filtros } from '@/components/plp/Filtros';
@@ -49,6 +52,16 @@ export default async function CategoriaPage({ params, searchParams }: PageProps<
   const nombre = listado.category?.name ?? slug;
   const hayFiltros = facetas.some((f) => elegidos(sp, f.key).length > 0);
 
+  // Google Tag Manager: `view_item_list`, con la posición de cada producto en la lista completa.
+  const medir = await getMedicion();
+  const evento =
+    medir &&
+    gtmViewItemListFrom(listado.items, {
+      ...medir,
+      list: { id: slug, name: listado.category?.name ?? slug },
+      startIndex: (page - 1) * listado.items_per_page,
+    });
+
   return (
     <div>
       <header className={styles.cabecera}>
@@ -60,7 +73,9 @@ export default async function CategoriaPage({ params, searchParams }: PageProps<
         <Filtros base={base} facetas={facetas} searchParams={sp} />
       </Toolbar>
       <section className={styles.listado} aria-label="Productos">
-        <ProductGrid products={listado.items.map(cardFromListado)} primeraFila={page === 1 && !hayFiltros ? 3 : 0} />
+        <MedirListado evento={evento}>
+          <ProductGrid products={listado.items.map(cardFromListado)} primeraFila={page === 1 && !hayFiltros ? 3 : 0} />
+        </MedirListado>
         <Pagination base={base} searchParams={sp} page={page} pages={paginas(listado.total, listado.items_per_page)} />
       </section>
     </div>

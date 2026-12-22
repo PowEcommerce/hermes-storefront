@@ -2,14 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { Cart } from '@hermesecommerce/storefront';
 import { goPersonalCartLines } from '@hermesecommerce/storefront/gopersonal';
+import { gtmBeginCheckoutFrom, gtmViewCartFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { leerCarrito } from '@/lib/cookies';
+import { getMedicion } from '@/lib/gtm';
 import { mensajeDeError, mensajeDeErrorDeUrl } from '@/lib/errors';
 import { formatearCentavos, normalizarMonto } from '@/lib/precios';
-import { finalizarCompra } from '@/app/checkout/actions';
 import { CartLine } from '@/components/CartLine';
 import { GoPersonalCarrito } from '@/components/GoPersonal';
 import { CouponForm } from '@/components/CouponForm';
+import { FormDeCompra, MedirVista } from '@/components/Medir';
 import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata: Metadata = { title: 'Carrito' };
@@ -44,10 +46,12 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
       </div>
     );
 
+  const medir = await getMedicion();
   return (
     <div className="ui-pagina grid gap-10 md:grid-cols-[1fr_380px]">
       <section>
         <GoPersonalCarrito lineas={goPersonalCartLines(cart.items)} />
+        <MedirVista evento={medir && gtmViewCartFrom(cart)} />
         <h1 className="ui-t-titulo mb-6">Carrito</h1>
         {error && (
           <p role="alert" className="mb-4 rounded-brand border border-danger p-3 text-sm text-danger">
@@ -84,11 +88,11 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
           <p className="text-sm text-muted-fg">Te faltan {normalizarMonto(cart.free_amount)} para el envío gratis.</p>
         ) : null}
         <CouponForm code={cart.coupon_code} />
-        <form action={finalizarCompra}>
+        <FormDeCompra evento={medir && gtmBeginCheckoutFrom(cart)}>
           <SubmitButton className="btn w-full" pendingText="Yendo al checkout…">
             Finalizar compra
           </SubmitButton>
-        </form>
+        </FormDeCompra>
         <p className="text-center text-xs text-muted-fg">El pago se hace en el checkout seguro de la marca.</p>
       </aside>
     </div>

@@ -3,8 +3,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { CheckoutSession } from '@hermesecommerce/storefront';
+import { gtmPurchaseFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes, tienePrivado } from '@/lib/hermes';
 import { esNoEncontrado, mensajeDeError } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { VaciarCarrito } from './VaciarCarrito';
 import { MedirCompra } from './MedirCompra';
 
@@ -52,12 +54,13 @@ export default async function VueltaDelCheckout({ searchParams }: PageProps<'/ch
 
   const r = resultadoDe(sesion);
   const { titulo, texto } = TEXTOS[r];
+  const purchase = (await getMedicion()) && gtmPurchaseFrom(sesion);
   return (
     <Mensaje titulo={titulo} texto={texto} estado={r}>
       {sesion.order_id && <p className="text-sm text-muted-fg">Pedido #{sesion.order_id}</p>}
       {sesion.status === 'completed' && <VaciarCarrito />}
       {sesion.status === 'completed' && sesion.order_id && (r === 'exito' || r === 'pendiente') && (
-        <MedirCompra orderId={sesion.order_id} />
+        <MedirCompra orderId={sesion.order_id} purchase={purchase} />
       )}
       <div className="mt-6 flex justify-center gap-3">
         {r === 'exito' || r === 'pendiente' ? (

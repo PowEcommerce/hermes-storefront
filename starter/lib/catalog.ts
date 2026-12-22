@@ -4,6 +4,8 @@ import { formatearPrecio, precioDe, type ConPrecio } from './precios';
 /** Lo que necesita una tarjeta de producto, venga del listado o del buscador. */
 export interface ProductCardData {
   key: string;
+  /** La variante que muestra la tarjeta: así `select_item` sabe cuál se tocó. */
+  variantId?: number | null;
   slug: string;
   title: string;
   image: string | null;
@@ -60,6 +62,7 @@ function preciosDeTarjeta(v: ConPrecio | null | undefined): Pick<ProductCardData
 export function cardFromListado(p: Listado): ProductCardData {
   return {
     key: `${p.id}-${p.variant.id ?? ''}`,
+    variantId: p.variant.id,
     slug: p.slug,
     title: p.title,
     image: p.image_url ?? null,
@@ -88,6 +91,7 @@ export function cardFromBuscador(r: DelBuscador): ProductCardData | null {
   });
   return {
     key: `${r.pg_id ?? r.slug}-${r.variant_id ?? ''}`,
+    variantId: r.variant_id,
     slug: r.slug,
     title: r.title,
     image: r.image_url ?? null,

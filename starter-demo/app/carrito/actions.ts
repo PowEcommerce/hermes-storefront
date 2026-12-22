@@ -3,6 +3,7 @@
 // Server Actions del carrito. El token crt_ vive en una cookie httpOnly: el
 // navegador nunca lo ve, sólo llama a estas acciones.
 import { revalidatePath } from 'next/cache';
+import { gtmAddToCartFrom, type GtmEvent } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { borrarCarrito, guardarCarrito, leerCarrito } from '@/lib/cookies';
 import { detalleDeError, mensajeDeError } from '@/lib/errors';
@@ -10,6 +11,10 @@ import { detalleDeError, mensajeDeError } from '@/lib/errors';
 export interface ResultadoCarrito {
   ok: boolean;
   message: string;
+  /** `add_to_cart` de Google Tag Manager, para que lo empuje el navegador. */
+  evento?: GtmEvent | null;
+  /** Las unidades que quedaron en la línea (pueden ser menos que las pedidas). */
+  cantidad?: number;
 }
 
 /** Agregar una variante. El primer add crea el carrito y nos da el crt_. */
@@ -23,9 +28,10 @@ export async function agregarAlCarrito(variantId: number, quantity = 1): Promise
     });
     if (cartToken) await guardarCarrito(cartToken);
     revalidatePath('/carrito');
+    const evento = gtmAddToCartFrom(data);
     if (data.quantity_added < qty)
-      return { ok: true, message: `Sólo quedaban ${data.quantity_added} unidades: agregamos esas.` };
-    return { ok: true, message: 'Agregado al carrito.' };
+      return { ok: true, message: `Sólo quedaban ${data.quantity_added} unidades: agregamos esas.`, evento };
+    return { ok: true, message: 'Agregado al carrito.', evento };
   } catch (e) {
     console.error('[hermes] carrito:', detalleDeError(e));
     return { ok: false, message: mensajeDeError(e, 'No pudimos agregarlo al carrito.') };
@@ -36,10 +42,14 @@ export async function cambiarCantidad(lineId: number, quantity: number): Promise
   const token = await leerCarrito();
   if (!token) return { ok: false, message: 'Tu carrito venció.' };
   try {
+    let cantidad = 0;
     if (quantity <= 0) await hermes.cart.removeLine(token, lineId);
-    else await hermes.cart.updateLine(token, lineId, Math.min(quantity, 99));
+    else {
+      const cart = await hermes.cart.updateLine(token, lineId, Math.min(quantity, 99));
+      cantidad = cart?.items?.find((l) => l.id === lineId)?.quantity ?? quantity;
+    }
     revalidatePath('/carrito');
-    return { ok: true, message: '' };
+    return { ok: true, message: '', cantidad };
   } catch (e) {
     console.error('[hermes] carrito:', detalleDeError(e));
     return { ok: false, message: mensajeDeError(e, 'No pudimos actualizar el carrito.') };

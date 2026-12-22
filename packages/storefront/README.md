@@ -209,6 +209,51 @@ request: lo guarda en memoria y, en Cloudflare Workers, en la Cache API del
 colo, un día (`ttlSeconds`); contesta `application/javascript` con
 `Cache-Control: public, max-age=3600, s-maxage=86400`.
 
+### Google Tag Manager (`@hermesecommerce/storefront/gtm`)
+
+El contenedor lo carga Pow en la config de la marca (`checkout.config.gtm`, el
+mismo del checkout). `gtmFrom` dice qué cargar (null sin contenedor) y
+`gtmScript` da el texto del `<script>` inline para el principio del `<body>`:
+
+```tsx
+import { gtmFrom, gtmScript } from '@hermesecommerce/storefront/gtm';
+
+// Sin el catch, `next build` falla si la API no contesta.
+const config = await hermes.config.get().catch(() => null);
+const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm, { skipPaths: ['/home/preview'] }) }} />}
+```
+
+| | |
+|---|---|
+| `hosted: true` (hosting de Hermes) | Se pide por la tienda (`/gtg/`, Google Tag Gateway). Si falla, a Google |
+| `hosted: false` | Directo a `googletagmanager.com` |
+| Cuándo | Con el primer gesto, o a los 10 s. Con `gclid`, `gbraid`, `wbraid`, `fbclid` o `utm_…` en la URL, sin esperar el gesto. En `/checkout`, enseguida |
+| Dónde no | `localhost` y `*.hermescdn.app` (salvo con `?gtm_debug=1`) y las rutas de `skipPaths` |
+
+Montado dos veces carga una sola. Sin `<noscript>` (sin JavaScript no se mide).
+Si el `<script>` lleva `nonce`, GTM se carga con el mismo.
+
+**Los eventos de ecommerce** los empuja la tienda. Los `gtm…From` arman el evento
+con lo que devolvió la API (en el servidor o en el navegador) y `trackGtm` lo
+empuja en el navegador. Ninguno tira: sin datos devuelven `null`, y `trackGtm`
+devuelve `false` si no hay contenedor o si la medición falla.
+
+| | |
+|---|---|
+| `gtmViewItemListFrom(items, { brand, list, startIndex? })` | `view_item_list`. En la búsqueda, `list: GTM_SEARCH_LIST` |
+| `gtmSearchFrom(term)` | `search`, para la página de resultados. Lleva el término tal cual |
+| `gtmSelectItemFrom(viewItemList, variantId)` | `select_item`, con la lista y la posición de ese listado |
+| `gtmViewItemFrom(product, { brand, category?, variant?, optionId? })` | `view_item` |
+| `gtmAddToCartFrom(added, { list? }?)` | `add_to_cart`, con la respuesta de `cart.addLine` |
+| `gtmRemoveFromCartFrom(line, units)` | `remove_from_cart` |
+| `gtmViewCartFrom(cart)` / `gtmBeginCheckoutFrom(cart)` | `view_cart` / `begin_checkout`, con el descuento repartido entre los productos |
+| `gtmPurchaseFrom(session)` | `purchase` de una checkout session, o null si no está paga. `value` sin envío y con productos; si la sesión no trae `items`, el total del pedido |
+| `trackGtm(event)` | Lo empuja. Cuándo hacerlo una sola vez lo decide la tienda |
+| `trackGtmSearch(search)` | Lo empuja una vez por búsqueda: volver de una ficha o pasar de página no lo repite |
+| `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
+| `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
+
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |
 |---|---|---|

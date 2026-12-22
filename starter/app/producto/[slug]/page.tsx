@@ -4,10 +4,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { gtmViewItemFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { esNoEncontrado } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { AddToCart, type Talle as TalleUI } from '@/components/AddToCart';
 import { GoPersonalProducto } from '@/components/GoPersonal';
+import { MedirVista } from '@/components/Medir';
 import { precioDe, precioSinTalle, precioVisible, type Precio } from '@/lib/precios';
 import { Reviews } from '@/components/Reviews';
 import { solapasDe } from '@/lib/solapas';
@@ -105,9 +108,17 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
   // HTML del backoffice: sanitizado en el server (lib/solapas.ts → lib/sanitize.ts).
   const solapas = solapasDe(p.solapas);
 
+  // Google Tag Manager: `view_item`, uno por color que se muestra.
+  const medir = await getMedicion();
+  const otroColor = colorId !== (p.main_property?.option_id ?? null) ? delColor : null;
+  const vista =
+    medir &&
+    gtmViewItemFrom(p, { ...medir, category: p.categories?.[0]?.name, variant: otroColor, optionId: otroColor ? colorId : null });
+
   return (
     <div className="space-y-16">
       {p.id != null && <GoPersonalProducto productId={p.id} />}
+      <MedirVista evento={vista} />
       <div className="grid gap-10 md:grid-cols-2">
         <div className="grid grid-cols-2 gap-2">
           {fotos.length === 0 && <div className="col-span-2 aspect-[3/4] rounded-brand bg-muted" />}

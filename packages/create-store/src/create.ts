@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { carpetaLibre, copiarTemplate, existe } from './template';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 /** Templates: `demo` (diseño completo, lindo y vendible) y `skeleton` (mínimo, para arrancar de cero). */
 export const TEMPLATES = ['demo', 'skeleton'] as const;
@@ -21,7 +21,7 @@ export const CARPETA_EN_EL_REPO: Record<Template, string> = { demo: 'starter-dem
  * del repo. Un test verifica que coincidan con packages/{storefront,cli}/package.json.
  */
 export const VERSIONES_PUBLICADAS: Record<string, string> = {
-  '@hermesecommerce/storefront': '^0.3.0',
+  '@hermesecommerce/storefront': '^0.5.0',
   '@hermesecommerce/cli': '^0.3.2',
 };
 
