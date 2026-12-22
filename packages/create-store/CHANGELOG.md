@@ -2,8 +2,13 @@
 
 ## 0.5.0
 
-- Las tiendas nuevas piden `@hermesecommerce/storefront@^0.3.0` (Go Personal y
-  los tipos al día con la API).
+- Las tiendas nuevas piden `@hermesecommerce/storefront@^0.5.0` (Google Tag
+  Manager, Go Personal, ruleta y los tipos al día con la API).
+- Templates (demo y skeleton): **Google Tag Manager** con el contenedor que la
+  marca tiene cargado en Hermes (`components/GoogleTagManager.tsx`). Se baja con
+  el primer gesto, así que no pesa en la primera carga. En el hosting de Hermes
+  se pide por el dominio de la tienda (Google Tag Gateway). La CSP suma los hosts
+  de Google. Sin contenedor: nada cambia.
 - Templates (demo y skeleton): **Go Personal** (app `gopersonal` del App Store
   de Hermes).
   - Con la app prendida y el client id cargado: el layout carga el SDK de Go

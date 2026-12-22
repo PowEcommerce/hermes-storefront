@@ -192,6 +192,16 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
   bloquear el render y manda páginas, vista de producto, carrito, compra y
   login/logout (`@hermesecommerce/storefront/gopersonal`). Con el push
   prendido, `/gp-firebase.js` sirve el service worker. Apagada: nada.
+- **Google Tag Manager.** Si la marca tiene un contenedor cargado en Hermes
+  (`storefront/config` → `checkout.config.gtm`, leído en
+  [`lib/gtm.ts`](./lib/gtm.ts)), el layout monta
+  [`components/GoogleTagManager.tsx`](./components/GoogleTagManager.tsx). No pesa
+  en la primera carga: GTM se baja con el primer gesto de la persona (o a los 10
+  segundos). Hosteada en Hermes, se pide por el dominio de la tienda (`/gtg/`,
+  Google Tag Gateway), con Google de respaldo. No mide en `localhost` ni en
+  `*.hermescdn.app`: para probar ahí, agregá `?gtm_debug=1`. Los eventos de
+  ecommerce (`view_item`, `add_to_cart`…) **no vienen**: ver la guía de agencias,
+  «Google Tag Manager». Sin contenedor: nada.
 - **Buscador inteligente** (app `buscador-inteligente` del App Store de Hermes).
   El header pregunta `hermes.catalog.searchEnabled()` (nunca tira; tag
   `settings`, así prender o apagar la app se ve al toque). Prendida: panel con

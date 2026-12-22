@@ -95,3 +95,12 @@ for (const f of ['../dist/gopersonal.js', '../dist/gopersonal.cjs']) {
   assert.doesNotMatch(codigo, /node:crypto|next\/cache/, `${f}: sin dependencias de Node ni de Next`);
 }
 console.log('gopersonal: OK');
+
+// El subpath /gtm (Google Tag Manager) es lógica pura y anda en ESM y CJS.
+for (const g of [await import('../dist/gtm.js'), require('../dist/gtm.cjs')]) {
+  const gtm = g.gtmFrom({ checkout: { config: { gtm: 'GTM-ABC1234' } } }, { hosted: true });
+  assert.deepEqual(gtm, { containerId: 'GTM-ABC1234', gatewayPath: '/gtg/' });
+  assert.match(g.gtmScript(gtm), /GTM-ABC1234/);
+  assert.equal(g.gtmFrom({ checkout: null }, { hosted: true }), null);
+}
+console.log('gtm: OK');

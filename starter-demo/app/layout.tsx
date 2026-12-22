@@ -4,6 +4,7 @@ import { Schibsted_Grotesk } from 'next/font/google';
 import { getBrand } from '@/lib/brand';
 import { getGoPersonal } from '@/lib/gopersonal';
 import { GoPersonal } from '@/components/GoPersonal';
+import { GoogleTagManager } from '@/components/GoogleTagManager';
 import { Header } from '@/components/header/Header';
 import { Footer } from '@/components/Footer';
 import { ScrollTop } from '@/components/ScrollTop';
@@ -43,6 +44,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {brand.fontCss && <link rel="stylesheet" href={brand.fontCss} />}
       </head>
       <body className="flex min-h-screen flex-col antialiased">
+        {/* Google Tag Manager: sólo si la marca tiene un contenedor (lib/gtm.ts). */}
+        <GoogleTagManager />
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] focus:bg-bg focus:p-3">
           Saltar al contenido
         </a>

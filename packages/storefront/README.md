@@ -209,6 +209,29 @@ request: lo guarda en memoria y, en Cloudflare Workers, en la Cache API del
 colo, un día (`ttlSeconds`); contesta `application/javascript` con
 `Cache-Control: public, max-age=3600, s-maxage=86400`.
 
+### Google Tag Manager (`@hermesecommerce/storefront/gtm`)
+
+El contenedor lo carga Pow en la config de la marca (`checkout.config.gtm`, el
+mismo del checkout). `gtmFrom` dice qué cargar (null sin contenedor) y
+`gtmScript` da el texto del `<script>` inline para el principio del `<body>`:
+
+```tsx
+import { gtmFrom, gtmScript } from '@hermesecommerce/storefront/gtm';
+
+const gtm = gtmFrom(await hermes.config.get(), { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm) }} />}
+```
+
+| | |
+|---|---|
+| `hosted: true` (hosting de Hermes) | Se pide por la tienda (`/gtg/`, Google Tag Gateway). Si falla, a Google |
+| `hosted: false` | Directo a `googletagmanager.com` |
+| Cuándo | Con el primer gesto, o a los 10 s. En `/checkout`, enseguida |
+| Dónde no | `localhost` y `*.hermescdn.app` (salvo con `?gtm_debug=1`) y las rutas de `skipPaths` |
+
+Sólo carga GTM: los eventos de ecommerce los empuja la tienda a
+`window.dataLayer`. Sin `<noscript>` (sin JavaScript no se mide).
+
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |
 |---|---|---|

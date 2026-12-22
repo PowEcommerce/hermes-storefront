@@ -579,6 +579,71 @@ Otros endpoints útiles para armar el layout: `GET /api/v2/categories/header`
 `…/integrations` (píxeles, GTM, chat, etc.), `GET /api/v2/storefront/apps`
 (qué apps tiene instaladas la marca: reseñas, etiquetas, favoritos…).
 
+### Google Tag Manager
+
+**Qué hacés vos: pasarle a Pow el contenedor de la marca** (`GTM-XXXXXXX`). Se
+carga una sola vez y lo usan la tienda y el checkout, así la visita y la compra
+se miden juntas. Las tiendas creadas con `npm create @hermesecommerce/store` ya
+vienen preparadas: cuando el contenedor está cargado, empiezan a medir solas,
+sin tocar código ni volver a publicar. Sin contenedor no se carga nada.
+
+- **Con el hosting de Hermes tenés Google Tag Gateway** sin configurar nada: el
+  script de Google se pide por el dominio de la tienda (`/gtg/`) y se pierden
+  menos mediciones. Si esa ruta falla, la página se lo pide directo a Google.
+  `/gtg` queda reservada: no la uses para una página tuya.
+- **Hosteada en otro lado**, mide igual, con el script directo de Google.
+- **No frena la carga**: GTM se baja con el primer gesto de la persona (toque,
+  scroll, mouse o tecla), o a los 10 segundos. Quien se va antes sin tocar nada
+  no se cuenta.
+- **No mide en `localhost` ni en `*.hermescdn.app`** (previews y dirección
+  provisoria), para que tus pruebas no se mezclen con las visitas reales. Para
+  probar ahí, agregá `?gtm_debug=1` a la dirección.
+
+**No pegues también el código de GTM a mano**: mediría todo dos veces.
+
+**Los eventos de ecommerce los manda tu tienda.** Hermes carga GTM, pero no sabe
+qué pantalla armaste. Empujalos a `window.dataLayer`; si GTM todavía no cargó,
+quedan guardados y salen cuando carga.
+
+| Evento | Quién lo manda |
+|---|---|
+| `view_item_list`, `select_item`, `search` | La tienda: listados y buscador |
+| `view_item` | La tienda: ficha de producto |
+| `add_to_cart`, `remove_from_cart`, `view_cart` | La tienda: carrito |
+| `begin_checkout` | La tienda: al ir a pagar, antes de redirigir al checkout |
+| `add_shipping_info`, `add_payment_info`, `purchase` | El checkout de Pow. **No mandes `purchase` en la página de «gracias»**: contaría cada venta dos veces |
+
+Cada línea del carrito y la respuesta de agregar ya traen `ga4_item`, el producto
+con el formato que pide Google:
+
+```ts
+window.dataLayer = window.dataLayer || [];
+window.dataLayer.push({ ecommerce: null });
+window.dataLayer.push({
+  event: 'add_to_cart',
+  ecommerce: { currency: 'ARS', value: ga4_item.price * ga4_item.quantity, items: [ga4_item] },
+});
+```
+
+**Si tu tienda ya existe**, actualizá `@hermesecommerce/storefront` a 0.5.0 o
+más nueva y sumá esto al principio del `<body>` del layout:
+
+```tsx
+import { gtmFrom, gtmScript } from '@hermesecommerce/storefront/gtm';
+
+const gtm = gtmFrom(await hermes.config.get(), { hosted: Boolean(process.env.HERMES_ENVIRONMENT) });
+
+{gtm && <script id="gtm" dangerouslySetInnerHTML={{ __html: gtmScript(gtm) }} />}
+```
+
+Si tu CSP es obligatoria, sumale los hosts de Google (`GOOGLE_TAGS` en
+`lib/security-headers.ts` del starter) y los de los píxeles que cargues adentro
+del contenedor.
+
+**Para comprobarlo**: abrí la tienda, tocá la pantalla y en la pestaña Red del
+navegador buscá `gtg/?id=GTM-…` (o `gtm.js` si está hosteada afuera). También
+podés entrar con [Tag Assistant](https://tagassistant.google.com).
+
 ---
 
 ## 3. Catálogo
@@ -1276,3 +1341,6 @@ de confianza, o hablá con Pow.
 - [ ] Si la marca tiene el buscador inteligente: mandás los cuatro eventos
       por una ruta de tu servidor con la IP del comprador, y con la app
       apagada `/buscar` sigue andando (búsqueda del listado).
+- [ ] Si la marca mide con Google: le pasaste el contenedor (`GTM-…`) a Pow, no
+      hay otro GTM pegado a mano, y la tienda manda sus eventos de ecommerce
+      (ver [Google Tag Manager](#google-tag-manager)).
