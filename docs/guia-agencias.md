@@ -605,8 +605,8 @@ sin tocar código ni volver a publicar. Sin contenedor no se carga nada.
 
 **Los eventos de ecommerce los manda tu tienda.** Hermes carga GTM, pero no sabe
 qué pantalla armaste. **Las tiendas creadas con el generador desde la 0.5.0 ya
-los mandan todos**, con los mismos campos que el resto de las tiendas de Hermes:
-si no cambiás esas pantallas, no hagas nada.
+los mandan todos**, con los mismos campos que el resto de las tiendas de Hermes
+(menos `item_label`, ver abajo): si no cambiás esas pantallas, no hagas nada.
 
 | Evento | Quién lo manda | Cuándo |
 |---|---|---|
@@ -670,6 +670,9 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 - Los precios van en pesos y ya con el descuento; lo que se descontó va en
   `discount`. En el carrito, los descuentos se reparten entre los productos: el
   `value` es el total del carrito, sin envío.
+- **El SDK no manda `item_label`** (las etiquetas que se ven en el producto, como
+  «NUEVO»). Si la marca lo usa en sus reportes, sumalo vos a cada producto de
+  `items` antes de empujar el evento.
 - Si GTM todavía no cargó, los eventos quedan guardados y salen cuando carga. Lo
   guardado vive en la página: si la persona se va antes, se pierde.
 

@@ -243,12 +243,13 @@ export function trackGtmPurchase(purchase: GtmPurchase): boolean {
     const dataLayer = (w.dataLayer ??= []);
     if (!Array.isArray(dataLayer)) return false;
     dataLayer.push({ ecommerce: null });
+    // Antes del push: si un tag tira DESPUÉS de recibirlo, ya salió y no se repite.
+    empujadas.add(id);
     dataLayer.push({
       ...purchase,
       eventCallback: () => void enCada((s) => void s.setItem(clave, '1')),
       eventTimeout: 2000,
     });
-    empujadas.add(id);
     return true;
   } catch {
     // Se llama desde la página de gracias: si algo de la medición falla (un tag

@@ -333,6 +333,19 @@ describe('purchase en la vuelta del checkout', () => {
     expect(a.compras()).toHaveLength(1);
   });
 
+  it('un tag que tira después de recibir el purchase: no sale dos veces', async () => {
+    const capa: Array<Record<string, any>> = [];
+    capa.push = (...e) => {
+      const n = Array.prototype.push.apply(capa, e);
+      if (e[0].event === 'purchase') throw new Error('tag roto');
+      return n;
+    };
+    const a = await carga(storage(), storage(), capa);
+    expect(() => a.medir(compra)).not.toThrow();
+    expect(a.medir(compra)).toBe(false);
+    expect(a.compras()).toHaveLength(1);
+  });
+
   it('un dataLayer que no es una lista: false, sin tirar ni pisarlo', async () => {
     const push = vi.fn();
     for (const raro of [{}, 'x', 7, { push }]) {

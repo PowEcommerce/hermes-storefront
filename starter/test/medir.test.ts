@@ -40,6 +40,7 @@ import { AddToCart } from '../components/AddToCart';
 import { CartLine } from '../components/CartLine';
 import { FormDeCompra, MedirListado, MedirTermino, MedirVista } from '../components/Medir';
 import { MedirCompra } from '../app/checkout/vuelta/MedirCompra';
+import { cambiarCantidad } from '../app/carrito/actions';
 import CarritoPage from '../app/carrito/page';
 import BuscarPage from '../app/buscar/page';
 import FichaPage from '../app/producto/[slug]/page';
@@ -260,6 +261,13 @@ describe('agregar y sacar del carrito', () => {
     api.cart.removeLine.mockRejectedValue(new Error('API caída'));
     await cambiar(/Quitar/);
     expect(eventos()).toHaveLength(2);
+  });
+
+  it('si la respuesta viene sin items, el cambio se hizo igual: vale lo pedido', async () => {
+    for (const respuesta of [{}, null]) {
+      api.cart.updateLine.mockResolvedValue(respuesta);
+      expect(await cambiarCantidad(5, 2)).toEqual({ ok: true, message: '', cantidad: 2 });
+    }
   });
 });
 

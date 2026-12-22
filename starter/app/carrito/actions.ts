@@ -46,7 +46,7 @@ export async function cambiarCantidad(lineId: number, quantity: number): Promise
     if (quantity <= 0) await hermes.cart.removeLine(token, lineId);
     else {
       const cart = await hermes.cart.updateLine(token, lineId, Math.min(quantity, 99));
-      cantidad = cart.items.find((l) => l.id === lineId)?.quantity ?? quantity;
+      cantidad = cart?.items?.find((l) => l.id === lineId)?.quantity ?? quantity;
     }
     revalidatePath('/carrito');
     return { ok: true, message: '', cantidad };
