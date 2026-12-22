@@ -21,7 +21,7 @@
 #   paquete ("Use workflow from" → el tag), igual que con el push del tag.
 #
 # Orden de la PRIMERA publicación: storefront → cli → create-store.
-# Detalle (y el pase a trusted publishing) en docs/publicar.md.
+# Detalle (y cómo se configura el trusted publishing) en docs/publicar.md.
 # ============================================================
 name: Publicar en npm
 
@@ -297,11 +297,15 @@ jobs:
           set -euo pipefail
           echo "$SHA256  $TGZ" | sha256sum -c -
 
+      # Trusted publishing: npm acepta la publicación por OIDC, sin ningún
+      # token guardado. Pide npm 11.5.1 o superior, y Node 22 trae npm 10.
+      - name: npm con trusted publishing
+        run: npm install -g --ignore-scripts npm@11.21.3
+
       # --provenance: npm firma de qué repo, workflow y commit salió el
       # tarball (necesita id-token: write y el repo público).
       - name: Publicar
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ needs.build.outputs.dry_run }}
           TGZ: ./tarball/${{ needs.build.outputs.tgz }}
         run: |
@@ -309,5 +313,6 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then
             npm publish "$TGZ" --access public --provenance --dry-run
           else
-            npm publish "$TGZ" --access public --provenance
+            # verbose: si falla el intercambio OIDC, npm sólo lo dice ahí.
+            npm publish "$TGZ" --access public --provenance --loglevel verbose
           fi
