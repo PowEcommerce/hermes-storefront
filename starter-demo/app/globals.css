@@ -27,6 +27,7 @@
   --ui-error: var(--brand-danger);
   --ui-radio: var(--brand-radius);
   --ui-velo: rgba(0, 0, 0, 0.45);
+  --navigation-progress-color: var(--ui-primario); /* la barra de carga al navegar */
 
   /* Escala tipográfica: tamaño / peso / interlineado. */
   --ui-t-display: 600 64px/1 var(--ui-fuente);
@@ -82,6 +83,16 @@ body {
   color: var(--ui-negro);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+/*
+ * Que mover apenas el mouse al tocar un link (o su foto) no lo arrastre: el
+ * navegador cancelaría el click. Para Firefox, que no tiene esta propiedad, está
+ * <LinkClickGuard /> en el layout. Un `draggable="true"` propio sigue andando.
+ */
+a[href]:not([draggable='true']),
+a[href] img:not([draggable='true']) {
+  -webkit-user-drag: none;
 }
 
 button,

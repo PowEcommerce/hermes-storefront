@@ -254,6 +254,60 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
 | `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
 
+### Barra de carga y clicks (`@hermesecommerce/storefront/navigation`)
+
+Para tiendas con Next.js (App Router, 15.3 o más nuevo). Las que crea
+`npm create @hermesecommerce/store` desde la 0.6.0 ya lo traen puesto.
+
+| | |
+|---|---|
+| `<NavigationProgress />` | Barra fina arriba de todo mientras carga la página siguiente. Aparece sólo si tarda más de 120 ms (`delay`) y se va cuando la página llega, falla o se cancela |
+| `<LinkClickGuard />` | Que mover unos píxeles el mouse al tocar un link o su foto no pierda el click: el navegador lo toma como un arrastre. No toca la selección de texto ni tus `draggable="true"` |
+| `onRouterTransitionStart` | El aviso de Next de que empezó una navegación. Sin él, la barra no aparece |
+
+**Sumarlo a una tienda ya creada**, con el SDK 0.6.0 o más nuevo
+(`npm install @hermesecommerce/storefront@latest`):
+
+1. `instrumentation-client.ts`, en la raíz (al lado de `next.config.ts`; con
+   carpeta `src/`, adentro de `src/`):
+
+   ```ts
+   export { onRouterTransitionStart } from '@hermesecommerce/storefront/navigation';
+   ```
+
+   Si ya exportás tu propia `onRouterTransitionStart`, llamá a ésta desde adentro.
+
+2. En `app/layout.tsx`, al principio del `<body>`:
+
+   ```tsx
+   import { LinkClickGuard, NavigationProgress } from '@hermesecommerce/storefront/navigation';
+
+   <NavigationProgress />
+   <LinkClickGuard />
+   ```
+
+3. En `app/globals.css`, el color y la protección del click desde antes de que
+   cargue el JavaScript (Chrome y Safari; en Firefox la da `<LinkClickGuard />`):
+
+   ```css
+   :root {
+     --navigation-progress-color: #111;
+   }
+
+   a[href]:not([draggable='true']),
+   a[href] img:not([draggable='true']) {
+     -webkit-user-drag: none;
+   }
+   ```
+
+**El color** es `--navigation-progress-color`; sin la variable, el del texto.
+**Para sacar la barra**, borrá `<NavigationProgress />` y el
+`instrumentation-client.ts`; `<LinkClickGuard />` anda solo.
+
+La barra sigue al router de Next: `<Link>`, `router.push`, atrás y adelante. Un
+`<a>` común o un formulario recargan la página entera, y ahí avisa el navegador.
+No agrega estilos inline al HTML, así que anda con una CSP con nonce.
+
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |
 |---|---|---|

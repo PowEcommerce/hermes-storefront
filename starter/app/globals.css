@@ -23,11 +23,22 @@
 
 :root {
   --brand-font: ui-sans-serif;
+  --navigation-progress-color: var(--brand-primary); /* la barra de carga al navegar */
 }
 
 body {
   background: var(--brand-bg);
   color: var(--brand-fg);
+}
+
+/*
+ * Que mover apenas el mouse al tocar un link (o su foto) no lo arrastre: el
+ * navegador cancelaría el click. Para Firefox, que no tiene esta propiedad, está
+ * <LinkClickGuard /> en el layout. Un `draggable="true"` propio sigue andando.
+ */
+a[href]:not([draggable='true']),
+a[href] img:not([draggable='true']) {
+  -webkit-user-drag: none;
 }
 
 /* Piezas reutilizables: en @layer components para que las utilidades (w-20, h-9…) las pisen. */

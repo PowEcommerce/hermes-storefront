@@ -1,5 +1,20 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.6.0
+
+- Las tiendas nuevas piden `@hermesecommerce/storefront@^0.6.0` (subpath
+  `/navigation`).
+- Templates (demo y skeleton): **barra de carga al navegar**. Aparece arriba de
+  todo si la página siguiente tarda más de 120 ms y se va cuando llega, falla o
+  se cancela (`instrumentation-client.ts` y `<NavigationProgress />` en el
+  layout). Color: `--navigation-progress-color` en `app/globals.css`.
+- Templates (demo y skeleton): **no se pierden clicks**. Mover unos píxeles el
+  mouse al tocar un link o su foto empezaba a arrastrarlo y el navegador
+  cancelaba el click (`<LinkClickGuard />` y `-webkit-user-drag` en
+  `app/globals.css`).
+- Para sumarlo a una tienda ya creada: README de `@hermesecommerce/storefront`,
+  «Barra de carga y clicks».
+
 ## 0.5.0
 
 - Las tiendas nuevas piden `@hermesecommerce/storefront@^0.5.0` (Google Tag

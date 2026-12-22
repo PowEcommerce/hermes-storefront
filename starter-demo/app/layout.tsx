@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
 import { Schibsted_Grotesk } from 'next/font/google';
+import { LinkClickGuard, NavigationProgress } from '@hermesecommerce/storefront/navigation';
 import { getBrand } from '@/lib/brand';
 import { getGoPersonal } from '@/lib/gopersonal';
 import { GoPersonal } from '@/components/GoPersonal';
@@ -46,6 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col antialiased">
         {/* Google Tag Manager: sólo si la marca tiene un contenedor (lib/gtm.ts). */}
         <GoogleTagManager />
+        {/* Barra de carga al navegar, y que mover apenas el mouse no pierda el click. */}
+        <NavigationProgress />
+        <LinkClickGuard />
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] focus:bg-bg focus:p-3">
           Saltar al contenido
         </a>

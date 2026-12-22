@@ -80,6 +80,15 @@ Qué trae cada página, cómo maneja tokens y caché, y qué queda afuera: el
 [README del starter](../starter/README.md). Si preferís arrancar de cero
 con tu framework, seguí con el quickstart de abajo.
 
+### Barra de carga al navegar
+
+Las tiendas creadas con el generador desde la 0.6.0 muestran una barra fina
+arriba de todo cuando la página siguiente tarda, y no pierden el click si el
+mouse se mueve apenas al tocar un link. El color se cambia con
+`--navigation-progress-color` en `app/globals.css`. Cómo sacarla, y cómo sumarla
+a una tienda que ya tenés:
+[README del SDK](../packages/storefront/README.md), «Barra de carga y clicks».
+
 ---
 
 ## Deploy en Hermes

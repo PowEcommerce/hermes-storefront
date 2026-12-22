@@ -364,7 +364,7 @@ describe('helpers', () => {
     expect(npmrc).not.toContain('install-links');
     // el starter del repo también lo usa (CI con npm 10)
     expect(await readFile(join(STARTER, '.npmrc'), 'utf8')).toMatch(/^legacy-peer-deps=true$/m);
-    expect(archivos).toEqual(expect.arrayContaining(['app', 'lib', 'components', 'README.md', '.gitignore', '.env.example']));
+    expect(archivos).toEqual(expect.arrayContaining(['app', 'lib', 'components', 'instrumentation-client.ts', 'README.md', '.gitignore', '.env.example']));
   });
 });
 

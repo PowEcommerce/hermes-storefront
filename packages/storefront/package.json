@@ -1,6 +1,6 @@
 {
   "name": "@hermesecommerce/storefront",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "SDK TypeScript de la Storefront API v2 de Pow/Hermes para storefronts headless.",
   "license": "MIT",
   "repository": {
@@ -78,6 +78,16 @@
         "default": "./dist/gtm.cjs"
       }
     },
+    "./navigation": {
+      "import": {
+        "types": "./dist/navigation.d.ts",
+        "default": "./dist/navigation.js"
+      },
+      "require": {
+        "types": "./dist/navigation.d.cts",
+        "default": "./dist/navigation.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -102,17 +112,26 @@
     "test:smoke": "STOREFRONT_SMOKE=1 vitest run test/smoke.test.ts"
   },
   "peerDependencies": {
-    "next": ">=14"
+    "next": ">=14",
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "next": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "js-yaml": "^4.3.2",
+    "jsdom": "^27.4.0",
     "openapi-typescript": "^7.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
