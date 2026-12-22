@@ -1,7 +1,7 @@
 /**
  * Los eventos de ecommerce de GA4 que manda la tienda: `view_item_list`,
  * `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart` y
- * `begin_checkout`. Los del envío y el pago los manda el checkout hosteado, y
+ * `begin_checkout`; y `search`, la búsqueda. Los del envío y el pago los manda el checkout hosteado, y
  * `purchase` está en `gtm.ts`.
  *
  * Los nombres, los campos y las cuentas son los mismos que usan las demás
@@ -37,6 +37,12 @@ export interface GtmItem {
 export interface GtmEvent<N extends string = string> {
   event: N;
   ecommerce: { items?: GtmItem[]; [campo: string]: unknown };
+}
+
+/** Una búsqueda: lo que escribió la persona, tal cual. */
+export interface GtmSearchEvent {
+  event: 'search';
+  search_term: string;
 }
 
 /** Un listado: la categoría (`id` = su slug) o la búsqueda. */
@@ -168,6 +174,12 @@ export const gtmViewItemFrom = seguro(
     return item && { event: 'view_item', ecommerce: { currency: options.currency ?? 'ARS', value: item.price, items: [item] } };
   },
 );
+
+/** Mostrar los resultados de una búsqueda, los haya o no. Sin término = null. */
+export const gtmSearchFrom = seguro((term: string | null | undefined): GtmSearchEvent | null => {
+  const search_term = (term ?? '').trim().replace(/\s+/g, ' ');
+  return search_term ? { event: 'search', search_term } : null;
+});
 
 /** Un listado (categoría o búsqueda), con la posición de cada producto. Vacío = null. */
 export const gtmViewItemListFrom = seguro(
@@ -331,7 +343,7 @@ export const gtmBeginCheckoutFrom = seguro((cart: GtmCart | null | undefined): G
  * nunca tira. Sin `dataLayer` (lo crea el script de `gtmScript`: la marca no tiene
  * contenedor) o con null, no hace nada.
  */
-export function trackGtm(event: GtmEvent | null | undefined): boolean {
+export function trackGtm(event: GtmEvent | GtmSearchEvent | null | undefined): boolean {
   try {
     if (!event || typeof window === 'undefined') return false;
     const { dataLayer } = window as unknown as { dataLayer?: unknown };
@@ -339,6 +351,29 @@ export function trackGtm(event: GtmEvent | null | undefined): boolean {
     // Sin esto GTM mezcla los campos del evento anterior con los de éste.
     dataLayer.push({ ecommerce: null });
     dataLayer.push(event);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** La última búsqueda medida, por dirección. Vive lo que vive la página cargada. */
+let busquedaMedida = '';
+
+/**
+ * Empuja el `search` de la página de resultados, una vez por búsqueda: volver a
+ * dibujarla, volver de una ficha o pasar de página (`page`, `page_number`,
+ * `pagina`) no la repiten. Otro término, filtro u orden, sí. Va en el navegador,
+ * con la dirección de los resultados ya puesta, y nunca tira.
+ */
+export function trackGtmSearch(search: GtmSearchEvent | null | undefined): boolean {
+  try {
+    if (!search || typeof window === 'undefined') return false;
+    const query = new URLSearchParams(window.location.search);
+    for (const pagina of ['page', 'page_number', 'pagina']) query.delete(pagina);
+    const busqueda = `${window.location.pathname}?${query}`;
+    if (busqueda === busquedaMedida || !trackGtm(search)) return false;
+    busquedaMedida = busqueda;
     return true;
   } catch {
     return false;

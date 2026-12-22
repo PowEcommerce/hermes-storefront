@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gtmPurchaseFrom, gtmViewItemListFrom, type GtmEvent } from '@hermesecommerce/storefront/gtm';
+import { gtmPurchaseFrom, gtmSearchFrom, gtmViewItemListFrom, type GtmEvent } from '@hermesecommerce/storefront/gtm';
 
 /**
  * Los componentes que miden, dibujados sin navegador: los hooks guardan su valor
@@ -38,7 +38,7 @@ vi.mock('../lib/hermes', () => ({ hermes: api }));
 
 import { AddToCart } from '../components/AddToCart';
 import { CartLine } from '../components/CartLine';
-import { FormDeCompra, MedirListado, MedirVista } from '../components/Medir';
+import { FormDeCompra, MedirListado, MedirTermino, MedirVista } from '../components/Medir';
 import { MedirCompra } from '../app/checkout/vuelta/MedirCompra';
 import CarritoPage from '../app/carrito/page';
 import BuscarPage from '../app/buscar/page';
@@ -125,6 +125,33 @@ describe('MedirVista', () => {
     const ver = (n: number): GtmEvent => ({ event: 'view_cart', ecommerce: { value: n } });
     for (const n of [1, 2, 3]) dibujar(MedirVista, { evento: ver(n) });
     expect(eventos()).toEqual(['view_cart']);
+  });
+});
+
+describe('MedirTermino (search)', () => {
+  const buscar = (q: string, resto = '', veces = 1) => {
+    vi.stubGlobal('location', { pathname: '/buscar', search: `?q=${q}${resto}` });
+    w.location = location;
+    dibujar(MedirTermino, { evento: gtmSearchFrom(q) }, veces);
+  };
+
+  it('una vez por búsqueda: StrictMode, otra página o volver de una ficha no la repiten', () => {
+    buscar('jean', '', 2);
+    buscar('jean', '&page=2');
+    desmontar();
+    buscar('jean');
+    buscar('remera');
+    expect(capa().filter((e) => e.event)).toEqual([
+      { event: 'search', search_term: 'jean' },
+      { event: 'search', search_term: 'remera' },
+    ]);
+  });
+
+  it('sin contenedor, o con la medición rota, la página sigue', () => {
+    dibujar(MedirTermino, { evento: null });
+    expect(capa()).toEqual([]);
+    w.dataLayer = TAG_ROTO();
+    expect(() => buscar('campera')).not.toThrow();
   });
 });
 
@@ -276,11 +303,21 @@ describe('qué mide cada página', () => {
     expect(tarjetas.filter(Boolean)).toEqual([10, 20]);
   });
 
-  it('la búsqueda: siempre la misma lista', async () => {
+  it('la búsqueda: el término y después el listado, siempre con la misma lista', async () => {
     conGtm(true);
-    expect(medidos(await pagina(BuscarPage, {}, { q: 'remera' }))).toMatchObject([
+    expect(medidos(await pagina(BuscarPage, {}, { q: ' remera  lisa ' }))).toMatchObject([
+      { event: 'search', search_term: 'remera lisa' },
       { event: 'view_item_list', ecommerce: { item_list_id: 'search_results', item_list_name: 'SEARCH RESULTS', items: [{ index: 0 }, { index: 1 }] } },
     ]);
+  });
+
+  it('buscar sin resultados o con la API caída también es una búsqueda; sin término, no', async () => {
+    conGtm(true);
+    api.catalog.products.mockResolvedValue({ items: [], total: 0, items_per_page: 24 });
+    expect(medidos(await pagina(BuscarPage, {}, { q: 'zzz' }))).toEqual([{ event: 'search', search_term: 'zzz' }, null]);
+    api.catalog.products.mockRejectedValue(new Error('API caída'));
+    expect(medidos(await pagina(BuscarPage, {}, { q: 'zzz' }))).toEqual([{ event: 'search', search_term: 'zzz' }]);
+    expect(medidos(await pagina(BuscarPage, {}))).toEqual([null]);
   });
 
   it('el carrito: view_cart y begin_checkout con el mismo valor, el total sin envío', async () => {

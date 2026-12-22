@@ -612,6 +612,7 @@ si no cambiás esas pantallas, no hagas nada.
 |---|---|---|
 | `view_item_list` | La tienda: categoría y búsqueda | Al mostrar el listado, y de nuevo con otra página, filtro u orden |
 | `select_item` | La tienda: categoría y búsqueda | Al tocar un producto del listado |
+| `search` | La tienda: búsqueda | Al mostrar los resultados, los haya o no. De nuevo con otro término, filtro u orden; al pasar de página, no |
 | `view_item` | La tienda: ficha | Al mostrarla, y al elegir otro color |
 | `add_to_cart` | La tienda | Cuando la API confirmó que se agregó, con las unidades que entraron |
 | `remove_from_cart` | La tienda: carrito | Al quitar o restar, con las unidades que salieron. Sumar no manda nada |
@@ -652,6 +653,7 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 | Pantalla | Helper |
 |---|---|
 | Listado | `gtmViewItemListFrom(items, { brand, list: { id: slug, name }, startIndex })`. `startIndex` es la posición del primero: `(página - 1) * items_per_page`. En la búsqueda, `list: GTM_SEARCH_LIST` |
+| Resultados de una búsqueda | `gtmSearchFrom(termino)`, y en el navegador `trackGtmSearch(evento)` en vez de `trackGtm`: ya evita repetirla |
 | Toque en un producto | `gtmSelectItemFrom(eventoDelListado, variantId)` |
 | Ficha | `gtmViewItemFrom(producto, { brand, category, variant, optionId })`. `variant` y `optionId` sólo si se eligió otro color: la respuesta de `changeVariant` y el id del color |
 | Agregar | `gtmAddToCartFrom(data)`, con la respuesta de `cart.addLine` |
@@ -664,6 +666,7 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
   `trackGtm(r.evento)`.
 - **No esperes a la medición** para agregar, navegar ni ir a pagar.
 - **No sumes datos personales** (mail, teléfono, documento, dirección) a un evento.
+  `search` lleva lo que la persona escribió, sin filtrar.
 - Los precios van en pesos y ya con el descuento; lo que se descontó va en
   `discount`. En el carrito, los descuentos se reparten entre los productos: el
   `value` es el total del carrito, sin envío.

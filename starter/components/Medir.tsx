@@ -4,7 +4,13 @@
 // (`gtm…From`, con lib/gtm.ts) y acá sólo se empujan. Sin contenedor llegan en
 // null y nada de esto hace nada. Medir nunca tira: no puede frenar la tienda.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { gtmSelectItemFrom, trackGtm, type GtmEvent } from '@hermesecommerce/storefront/gtm';
+import {
+  gtmSelectItemFrom,
+  trackGtm,
+  trackGtmSearch,
+  type GtmEvent,
+  type GtmSearchEvent,
+} from '@hermesecommerce/storefront/gtm';
 import { finalizarCompra } from '@/app/checkout/actions';
 
 /**
@@ -28,6 +34,12 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
     medida.current = vista;
     trackGtm(evento);
   }, [evento]);
+  return null;
+}
+
+/** Los resultados de una búsqueda (`search`), con o sin productos. Una vez por búsqueda. */
+export function MedirTermino({ evento }: { evento: GtmSearchEvent | null }) {
+  useEffect(() => void trackGtmSearch(evento), [evento]);
   return null;
 }
 

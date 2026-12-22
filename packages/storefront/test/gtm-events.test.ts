@@ -7,6 +7,7 @@ import {
   gtmBrandFrom,
   gtmPurchaseFrom,
   gtmRemoveFromCartFrom,
+  gtmSearchFrom,
   gtmSelectItemFrom,
   gtmViewCartFrom,
   gtmViewItemFrom,
@@ -278,6 +279,56 @@ describe('purchase con los productos de la sesión', () => {
     for (const cambio of [{ items: null }, { items: undefined }, { items: [] }])
       expect(gtmPurchaseFrom({ ...SESION, ...cambio })?.ecommerce).toEqual({ transaction_id: '987', value: 19500, currency: 'ARS' });
     expect(gtmPurchaseFrom(null as never)).toBeNull();
+  });
+});
+
+describe('search', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  /** Una página recién cargada, y una visita a cada dirección. */
+  const cargar = async (dataLayer: unknown = []) => {
+    vi.resetModules();
+    const { trackGtmSearch } = await import('../src/gtm');
+    const w = { dataLayer, location: { pathname: '/buscar', search: '' } };
+    vi.stubGlobal('window', w);
+    return {
+      w,
+      ver: (search: string, termino = new URLSearchParams(search).get('q')) => {
+        w.location.search = search;
+        return trackGtmSearch(gtmSearchFrom(termino));
+      },
+    };
+  };
+
+  it('el término tal cual, con los espacios emparejados; vacío = null', () => {
+    expect(gtmSearchFrom('  Jean   Recto ')).toEqual({ event: 'search', search_term: 'Jean Recto' });
+    for (const t of ['', '   ', null, undefined, 7 as never]) expect(gtmSearchFrom(t)).toBeNull();
+  });
+
+  it('una vez por búsqueda: ni al volver a dibujar ni al pasar de página', async () => {
+    const { w, ver } = await cargar();
+    expect(ver('?q=jean')).toBe(true);
+    for (const otra of ['?q=jean', '?q=jean&page=2', '?q=jean&page_number=3', '?pagina=2&q=jean']) expect(ver(otra)).toBe(false);
+    expect(w.dataLayer).toEqual([{ ecommerce: null }, { event: 'search', search_term: 'jean' }]);
+  });
+
+  it('otro término, otro filtro u otro orden es otra búsqueda; recargar, también', async () => {
+    const { ver } = await cargar();
+    for (const s of ['?q=jean', '?q=remera', '?q=remera&color=ROJO', '?q=remera&sort=price_asc', '?q=jean']) expect(ver(s), s).toBe(true);
+    expect((await cargar()).ver('?q=jean')).toBe(true);
+  });
+
+  it('sin contenedor o con la medición rota: false, sin tirar, y sale cuando se puede', async () => {
+    const roto = Object.assign([], { push: () => { throw new Error('tag roto'); } });
+    for (const malo of [undefined, null, {}, roto]) {
+      const { w, ver } = await cargar(malo);
+      if (malo === undefined) delete (w as { dataLayer?: unknown }).dataLayer;
+      expect(ver('?q=jean')).toBe(false);
+      w.dataLayer = [];
+      expect(ver('?q=jean')).toBe(true);
+    }
+    vi.unstubAllGlobals();
+    const { trackGtmSearch } = await import('../src/gtm');
+    expect(trackGtmSearch(gtmSearchFrom('jean'))).toBe(false); // en el servidor
   });
 });
 

@@ -7,14 +7,14 @@
 // - Sin la app (o apagada): la búsqueda del listado (`catalog.products({ q })`).
 import type { Metadata } from 'next';
 import { redirect, unstable_rethrow } from 'next/navigation';
-import { GTM_SEARCH_LIST, gtmViewItemListFrom, type GtmProduct } from '@hermesecommerce/storefront/gtm';
+import { GTM_SEARCH_LIST, gtmSearchFrom, gtmViewItemListFrom, type GtmProduct } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { cardFromBuscador, cardFromListado, paginas, type ProductCardData } from '@/lib/catalog';
 import { mensajeDeError } from '@/lib/errors';
 import { getMedicion } from '@/lib/gtm';
 import { Pagination } from '@/components/Pagination';
 import { ProductGrid } from '@/components/ProductCard';
-import { MedirListado } from '@/components/Medir';
+import { MedirListado, MedirTermino } from '@/components/Medir';
 import { MedirBusqueda } from '@/components/MedirBusqueda';
 
 export async function generateMetadata({ searchParams }: PageProps<'/buscar'>): Promise<Metadata> {
@@ -22,9 +22,22 @@ export async function generateMetadata({ searchParams }: PageProps<'/buscar'>): 
   return { title: typeof q === 'string' && q ? `Resultados para “${q}”` : 'Buscar', robots: { index: false } };
 }
 
+const terminoDe = (sp: SP) => (typeof sp.q === 'string' ? sp.q.trim().slice(0, 100) : '');
+
 export default async function BuscarPage({ searchParams }: PageProps<'/buscar'>) {
   const sp = await searchParams;
-  const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 100) : '';
+  const resultados = await resultadosDe(sp);
+  // Si una regla del backoffice redirige el término, no se llega acá: no hay resultados que medir.
+  return (
+    <>
+      <MedirTermino evento={(await getMedicion()) && gtmSearchFrom(terminoDe(sp))} />
+      {resultados}
+    </>
+  );
+}
+
+async function resultadosDe(sp: SP) {
+  const q = terminoDe(sp);
   const page = Math.max(1, Number(sp.page) || 1);
 
   if (!q)

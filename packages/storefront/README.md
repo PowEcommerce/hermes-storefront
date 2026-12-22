@@ -242,6 +242,7 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | | |
 |---|---|
 | `gtmViewItemListFrom(items, { brand, list, startIndex? })` | `view_item_list`. En la búsqueda, `list: GTM_SEARCH_LIST` |
+| `gtmSearchFrom(term)` | `search`, para la página de resultados. Lleva el término tal cual |
 | `gtmSelectItemFrom(viewItemList, variantId)` | `select_item`, con la lista y la posición de ese listado |
 | `gtmViewItemFrom(product, { brand, category?, variant?, optionId? })` | `view_item` |
 | `gtmAddToCartFrom(added, { list? }?)` | `add_to_cart`, con la respuesta de `cart.addLine` |
@@ -249,6 +250,7 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `gtmViewCartFrom(cart)` / `gtmBeginCheckoutFrom(cart)` | `view_cart` / `begin_checkout`, con el descuento repartido entre los productos |
 | `gtmPurchaseFrom(session)` | `purchase` de una checkout session, o null si no está paga. `value` sin envío y con productos; si la sesión no trae `items`, el total del pedido |
 | `trackGtm(event)` | Lo empuja. Cuándo hacerlo una sola vez lo decide la tienda |
+| `trackGtmSearch(search)` | Lo empuja una vez por búsqueda: volver de una ficha o pasar de página no lo repite |
 | `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
 | `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
 

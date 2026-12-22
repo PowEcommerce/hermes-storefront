@@ -189,7 +189,7 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
   segundos). Hosteada en Hermes, se pide por el dominio de la tienda (`/gtg/`,
   Google Tag Gateway), con Google de respaldo. No mide en `localhost` ni en
   `*.hermescdn.app`: para probar ahí, agregá `?gtm_debug=1`. Los
-  eventos de ecommerce ya vienen: listados, ficha, carrito y «Finalizar compra»
+  eventos de ecommerce ya vienen: listados, búsqueda, ficha, carrito y «Finalizar compra»
   ([`components/Medir.tsx`](./components/Medir.tsx), `AddToCart` y `CartLine`), y
   la compra (`purchase`) en `/checkout/vuelta`, una vez y sólo con el pago
   acreditado. Si cambiás esas pantallas, conservalos: ver la guía de agencias,
