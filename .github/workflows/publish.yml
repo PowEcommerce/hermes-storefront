@@ -21,7 +21,7 @@
 #   paquete ("Use workflow from" → el tag), igual que con el push del tag.
 #
 # Orden de la PRIMERA publicación: storefront → cli → create-store.
-# Detalle (y el pase a trusted publishing) en docs/publicar.md.
+# Detalle (y cómo se configura el trusted publishing) en docs/publicar.md.
 # ============================================================
 name: Publicar en npm
 
@@ -313,5 +313,6 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then
             npm publish "$TGZ" --access public --provenance --dry-run
           else
-            npm publish "$TGZ" --access public --provenance
+            # verbose: si falla el intercambio OIDC, npm sólo lo dice ahí.
+            npm publish "$TGZ" --access public --provenance --loglevel verbose
           fi

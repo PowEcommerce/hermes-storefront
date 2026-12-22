@@ -60,6 +60,19 @@ dice la versión); Dependabot las actualiza.
    - Repository: `hermes-storefront`
    - Workflow filename: `publish.yml`
    - Environment name: `npm`
+   - Allowed actions: tildar `npm publish` (por defecto viene sólo
+     `npm stage publish`)
+
+   O desde la terminal, con la sesión de npm iniciada:
+
+   ```bash
+   npx npm@11.21.3 trust github @hermesecommerce/<paquete> --file publish.yml \
+     --repo PowEcommerce/hermes-storefront --env npm --allow-publish
+   ```
+
+   Configuralo justo antes de publicar: si no hay una publicación exitosa en
+   2 días, npm la da por vencida y hay que borrarla (`npm trust revoke`) y
+   crearla de nuevo.
 
    Un paquete nuevo tiene que existir en npm antes de poder configurarlo: su
    primera publicación va a mano, con la cuenta de la org.
@@ -68,13 +81,16 @@ dice la versión); Dependabot las actualiza.
    - Required reviewers: `Martink137`.
    - Deployment branches and tags → «Selected branches and tags» → tag rule
      `*-v*`.
-   - Sin secretos: no hay ningún token de npm guardado en GitHub.
+   - Sin secretos: no hace falta ningún token de npm guardado en GitHub.
 4. En cada paquete → Settings → **Publishing access** → «Require two-factor
-   authentication and disallow tokens». Desde ahí sólo publica este workflow.
+   authentication and disallow tokens». Desde ahí ningún token puede publicar.
+5. Si queda un token de antes, borralo del environment y revocalo en npmjs.com
+   después de la primera publicación buena.
 
 Si `npm publish` contesta `404 Not Found - PUT …` con la provenance ya
 firmada, npm no reconoció a quien publica: el Trusted Publisher de ese paquete
-falta o no coincide con esos cuatro datos. (Con el token de antes, era lo que
+falta, venció, no coincide con esos datos o no tiene permiso para
+`npm publish`. El motivo sale en el log, que va en modo verbose. (Con el token de antes, era lo que
 contestaba cuando el token no servía más; así falló `storefront-v0.5.0` el
 22/12/2026.)
 
