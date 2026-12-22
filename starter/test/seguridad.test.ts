@@ -96,6 +96,8 @@ describe('securityHeaders', () => {
     expect(dir('connect-src')).toContain('https://*.google-analytics.com');
     expect(dir('img-src')).toContain('https://*.google-analytics.com');
     expect(dir('frame-src')).toContain('https://td.doubleclick.net');
+    for (const n of ['connect-src', 'img-src'])
+      expect(dir(n).split(' '), n).toEqual(expect.arrayContaining(['https://analytics.google.com', 'https://ad.doubleclick.net']));
     expect(dir('frame-ancestors')).toBe("frame-ancestors 'self'");
     expect(dir('object-src')).toBe("object-src 'none'");
   });

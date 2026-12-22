@@ -4,7 +4,7 @@
 // nada. Ver components/GoogleTagManager.tsx y el README → «Google Tag Manager».
 import 'server-only';
 import { cache } from 'react';
-import { gtmFrom, type GtmSettings } from '@hermesecommerce/storefront/gtm';
+import { gtmBrandFrom, gtmFrom, type GtmSettings } from '@hermesecommerce/storefront/gtm';
 import { hermes } from './hermes';
 
 /**
@@ -19,3 +19,12 @@ export const getGtm = cache(async (): Promise<GtmSettings | null> => {
     return null; // Sin config: la tienda como siempre, sin GTM.
   }
 });
+
+/**
+ * Lo que comparten los eventos de ecommerce (`gtmViewItemFrom`, …), o null si la
+ * marca no tiene contenedor: ahí no se arma ninguno. No suma pedidos: es la misma
+ * config que ya leyó el layout.
+ */
+export async function getMedicion(): Promise<{ brand: string } | null> {
+  return (await getGtm()) ? { brand: gtmBrandFrom(process.env.HERMES_TENANT) } : null;
+}

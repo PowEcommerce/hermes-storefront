@@ -3,10 +3,13 @@
 // tags (`products`, `category-<slug>`) y se purgan con storefront/revalidate.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { gtmViewItemListFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { cardFromListado, facetasDe, paginas, queryDeLaUrl } from '@/lib/catalog';
 import { esNoEncontrado } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { Filters } from '@/components/Filters';
+import { MedirListado } from '@/components/Medir';
 import { Pagination } from '@/components/Pagination';
 import { ProductGrid } from '@/components/ProductCard';
 
@@ -44,6 +47,16 @@ export default async function CategoriaPage({ params, searchParams }: PageProps<
   const base = `/categoria/${slug}`;
   const page = query.page_number ?? 1;
 
+  // Google Tag Manager: `view_item_list`, con la posición de cada producto en la lista completa.
+  const medir = await getMedicion();
+  const evento =
+    medir &&
+    gtmViewItemListFrom(listado.items, {
+      ...medir,
+      list: { id: slug, name: listado.category?.name ?? slug },
+      startIndex: (page - 1) * listado.items_per_page,
+    });
+
   return (
     <div>
       <header className="mb-8">
@@ -57,7 +70,9 @@ export default async function CategoriaPage({ params, searchParams }: PageProps<
           <Filters base={base} facetas={facetas} searchParams={sp} />
         </aside>
         <section>
-          <ProductGrid products={listado.items.map(cardFromListado)} />
+          <MedirListado evento={evento}>
+            <ProductGrid products={listado.items.map(cardFromListado)} />
+          </MedirListado>
           <Pagination base={base} searchParams={sp} page={page} pages={paginas(listado.total, listado.items_per_page)} />
         </section>
       </div>

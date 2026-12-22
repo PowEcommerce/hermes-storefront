@@ -3569,6 +3569,20 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             completed_at: string | null;
+            /**
+             * @description Costo del envío (está dentro de `amount`). null si la compra no está pagada.
+             * @example 5999
+             */
+            shipping?: number | null;
+            /**
+             * @description IVA incluido en lo cobrado. null si la compra no está pagada.
+             * @example 8677.68
+             */
+            tax?: number | null;
+            /** @description Los productos comprados, listos para el `purchase` de GA4. El `value` es la suma de `price` × `quantity`: productos menos descuentos, sin el envío. null si la compra no está pagada. */
+            items?: components["schemas"]["CheckoutSessionItem"][] | null;
+            /** @description Id del evento de compra: el mismo que manda Hermes a la API de conversiones de Meta, para que el píxel no la cuente dos veces. */
+            event_id_purchase?: string | null;
         };
         CheckoutSessionCanje: {
             /** @example cs_3f2a9c0e5b7d41a88e6f0c2d9b1a7e4c5d6f8a0b1c2d3e4f */
@@ -3619,6 +3633,23 @@ export interface components {
              * @example https://tienda.agencia.com/carrito
              */
             cancel_url?: string;
+        };
+        CheckoutSessionItem: {
+            item_name: string;
+            /** @description Id de la variante. */
+            item_id: string;
+            /** @description Precio por unidad, con todos los descuentos aplicados. */
+            price: number;
+            item_brand: string;
+            item_category: string;
+            /** @example Color: Negro / Talle: M */
+            item_variant: string;
+            /** @example Tienda Online */
+            affiliation: string;
+            coupon: string | null;
+            /** @description Descuento por unidad. */
+            discount: number;
+            quantity: number;
         };
         CheckoutSucursales: {
             provider: string;
@@ -5705,7 +5736,7 @@ export interface components {
              * @description Cuándo salió ESTE intento (cambia en cada reintento). Rechazá los que tengan más de 5 minutos.
              */
             timestamp: string;
-            /** @description La sesión de checkout de la orden (creada con el token público de tu agencia), igual que `GET /api/v2/checkout_sessions/{id}` (sin `payment_status`: consultalo con ese GET si lo necesitás). */
+            /** @description La sesión de checkout de la orden (creada con el token público de tu agencia), igual que `GET /api/v2/checkout_sessions/{id}` (sin `payment_status` ni los datos para medir la compra: consultalos con ese GET si los necesitás). */
             checkout_session: {
                 /** @example cs_3f2a… */
                 id?: string;

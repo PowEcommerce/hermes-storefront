@@ -8961,6 +8961,35 @@ components:
             - string
             - 'null'
           format: date-time
+        shipping:
+          type:
+            - number
+            - 'null'
+          description: Costo del envío (está dentro de `amount`). null si la compra no está pagada.
+          example: 5999
+        tax:
+          type:
+            - number
+            - 'null'
+          description: IVA incluido en lo cobrado. null si la compra no está pagada.
+          example: 8677.68
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CheckoutSessionItem'
+          description: >-
+            Los productos comprados, listos para el `purchase` de GA4. El `value` es la suma de
+            `price` × `quantity`: productos menos descuentos, sin el envío. null si la compra no
+            está pagada.
+        event_id_purchase:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Id del evento de compra: el mismo que manda Hermes a la API de conversiones de Meta,
+            para que el píxel no la cuente dos veces.
       required:
         - id
         - status
@@ -9055,6 +9084,47 @@ components:
           example: https://tienda.agencia.com/carrito
       required:
         - cart_token
+    CheckoutSessionItem:
+      type: object
+      properties:
+        item_name:
+          type: string
+        item_id:
+          type: string
+          description: Id de la variante.
+        price:
+          type: number
+          description: Precio por unidad, con todos los descuentos aplicados.
+        item_brand:
+          type: string
+        item_category:
+          type: string
+        item_variant:
+          type: string
+          example: 'Color: Negro / Talle: M'
+        affiliation:
+          type: string
+          example: Tienda Online
+        coupon:
+          type:
+            - string
+            - 'null'
+        discount:
+          type: number
+          description: Descuento por unidad.
+        quantity:
+          type: integer
+      required:
+        - item_name
+        - item_id
+        - price
+        - item_brand
+        - item_category
+        - item_variant
+        - affiliation
+        - coupon
+        - discount
+        - quantity
     CheckoutSucursales:
       type: object
       properties:
@@ -14437,8 +14507,8 @@ components:
             - order_id
           description: >-
             La sesión de checkout de la orden (creada con el token público de tu agencia), igual que
-            `GET /api/v2/checkout_sessions/{id}` (sin `payment_status`: consultalo con ese GET si lo
-            necesitás).
+            `GET /api/v2/checkout_sessions/{id}` (sin `payment_status` ni los datos para medir la
+            compra: consultalos con ese GET si los necesitás).
       required:
         - event
         - id

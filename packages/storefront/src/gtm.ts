@@ -24,10 +24,16 @@
  * pide enseguida. Lo que se empuje antes a `window.dataLayer` queda en el array y
  * GTM lo procesa al llegar, en orden; si la persona se va antes, se pierde.
  *
+ * LOS DEMÁS EVENTOS (ver un producto, agregar al carrito…) están en `gtm-events.ts`.
+ *
  * LA COMPRA. Con `return_url`, quien paga vuelve a la tienda sin pasar por la
  * confirmación del checkout: el `purchase` lo manda la tienda, con
  * `gtmPurchaseFrom` (en el servidor) y `trackGtmPurchase` (en el navegador).
  */
+
+import { gtmValue, type GtmItem } from './gtm-events';
+
+export * from './gtm-events';
 
 /** La ruta que atiende el hosting de Hermes. La barra final es obligatoria. */
 export const GTM_GATEWAY_PATH = '/gtg/';
@@ -75,6 +81,7 @@ function snippet({ containerId, gatewayPath }: GtmSettings): string {
   const deGoogle = "'https://www.googletagmanager.com/gtm.js?id='+i+dl";
   const origen = gatewayPath
     ? 'var g=function(){if(w.google_tag_manager&&w.google_tag_manager[i])return;var r=d.createElement(s);r.async=true;' +
+      "N&&r.setAttribute('nonce',N);" +
       `r.src=${deGoogle};(d.head||d.documentElement).appendChild(r);};` +
       'j.onerror=function(){j.onload=j.onerror=null;g();};' +
       'j.onload=function(){j.onload=j.onerror=null;(w.google_tag_manager&&w.google_tag_manager[i])||setTimeout(g,2000);};' +
@@ -83,7 +90,7 @@ function snippet({ containerId, gatewayPath }: GtmSettings): string {
   return (
     "(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});" +
     "var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';" +
-    `j.async=true;${origen}f.parentNode.insertBefore(j,f);` +
+    `j.async=true;N&&j.setAttribute('nonce',N);${origen}f.parentNode.insertBefore(j,f);` +
     `})(window,document,'script','dataLayer','${containerId}');`
   );
 }
@@ -107,6 +114,8 @@ const enScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
  * No carga en `localhost` ni en `*.hermescdn.app` (previews y dirección
  * provisoria), para no ensuciar la medición con pruebas. Para probar ahí,
  * agregá `?gtm_debug=1` a la URL (Tag Assistant ya agrega `gtm_debug`).
+ *
+ * Con una CSP por `nonce`, ponéselo al `<script>`: el de GTM usa el mismo.
  */
 export function gtmScript(settings: GtmSettings, options: GtmScriptOptions = {}): string {
   if (!CONTENEDOR.test(settings.containerId)) return '';
@@ -115,7 +124,9 @@ export function gtmScript(settings: GtmSettings, options: GtmScriptOptions = {})
   // recién cuando la persona lo permita») y no tocar nada más.
   const cargar = snippet(settings);
   return (
-    '(function(){window.dataLayer=window.dataLayer||[];var L=location,' +
+    '(function(){window.dataLayer=window.dataLayer||[];var L=location,C=document.currentScript,' +
+    // El nonce de este mismo <script>: GTM lo necesita en el suyo.
+    "N=C&&(C.nonce||C.getAttribute('nonce'))," +
     // Una sola vez por página, aunque el componente quede montado dos veces.
     `I='${settings.containerId}',M=window.__hermesGtm=window.__hermesGtm||{};if(M[I])return;M[I]=1;` +
     `if(${enScript(options.skipPaths ?? [])}.indexOf(L.pathname.replace(/(.)\\/+$/,'$1'))>=0)return;` +
@@ -143,6 +154,11 @@ export interface GtmPaidSession {
   order_id: number | null;
   amount: number | null;
   currency: string | null;
+  /** Los cuatro de abajo pueden no venir: sin ellos el evento sale con el total. */
+  shipping?: number | null;
+  tax?: number | null;
+  items?: readonly GtmItem[] | null;
+  event_id_purchase?: string | null;
 }
 
 /** El evento `purchase` de GA4, listo para el `dataLayer`. */
@@ -162,13 +178,35 @@ export interface GtmPurchase {
  * rechazada, vencida). Va en el SERVIDOR, con la sesión leída con el token
  * privado: nunca con lo que dice la query.
  *
- * `value` es el total del pedido (`amount`). Sin `items`: la sesión no los trae.
+ * `value` es lo pagado por los productos, SIN el envío (que va en `shipping`),
+ * como en los demás eventos. Si la sesión no trae `items`, es el total del pedido
+ * (`amount`) y el evento va sin productos. Nunca tira.
  */
 export function gtmPurchaseFrom(session: GtmPaidSession): GtmPurchase | null {
-  const { status, payment_status, order_id, amount, currency } = session;
-  if (status !== 'completed' || payment_status !== 'paid') return null;
-  if (!order_id || typeof amount !== 'number' || !Number.isFinite(amount) || !currency) return null;
-  return { event: 'purchase', ecommerce: { transaction_id: String(order_id), value: amount, currency } };
+  try {
+    const { status, payment_status, order_id, amount, currency, items } = session;
+    if (status !== 'completed' || payment_status !== 'paid') return null;
+    if (!order_id || typeof amount !== 'number' || !Number.isFinite(amount) || !currency) return null;
+    const transaction_id = String(order_id);
+    if (!Array.isArray(items) || !items.length)
+      return { event: 'purchase', ecommerce: { transaction_id, value: amount, currency } };
+    return {
+      event: 'purchase',
+      ecommerce: {
+        transaction_id,
+        affiliation: 'Tienda Online',
+        value: gtmValue(items),
+        tax: session.tax ?? 0,
+        shipping: session.shipping ?? 0,
+        currency,
+        coupon: null,
+        items,
+        event_id_purchase: session.event_id_purchase ?? '',
+      },
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Las compras empujadas en ESTA carga de la página (StrictMode, un efecto que corre de nuevo). */
@@ -187,27 +225,34 @@ const GUARDADOS: Guardado[] = ['localStorage', 'sessionStorage'];
  * confirmación del checkout, así que si la compra ya se midió ahí no se repite.
  */
 export function trackGtmPurchase(purchase: GtmPurchase): boolean {
-  if (typeof window === 'undefined') return false;
-  const id = purchase?.ecommerce?.transaction_id;
-  if (!id || empujadas.has(id)) return false;
-  const clave = `purchase-enviado-${id}`;
-  const enCada = (f: (s: Storage) => unknown) =>
-    GUARDADOS.some((g) => {
-      try {
-        return f(window[g]);
-      } catch {
-        return false; // Sin storage: a lo sumo se repite, y GA4 lo cuenta una vez.
-      }
+  try {
+    if (typeof window === 'undefined') return false;
+    const id = purchase?.ecommerce?.transaction_id;
+    if (!id || empujadas.has(id)) return false;
+    const clave = `purchase-enviado-${id}`;
+    const enCada = (f: (s: Storage) => unknown) =>
+      GUARDADOS.some((g) => {
+        try {
+          return f(window[g]);
+        } catch {
+          return false; // Sin storage: a lo sumo se repite, y GA4 lo cuenta una vez.
+        }
+      });
+    if (enCada((s) => s.getItem(clave))) return false;
+    const w = window as unknown as { dataLayer?: unknown };
+    const dataLayer = (w.dataLayer ??= []);
+    if (!Array.isArray(dataLayer)) return false;
+    dataLayer.push({ ecommerce: null });
+    dataLayer.push({
+      ...purchase,
+      eventCallback: () => void enCada((s) => void s.setItem(clave, '1')),
+      eventTimeout: 2000,
     });
-  if (enCada((s) => s.getItem(clave))) return false;
-  empujadas.add(id);
-  const w = window as unknown as { dataLayer?: unknown[] };
-  const dataLayer = (w.dataLayer = w.dataLayer ?? []);
-  dataLayer.push({ ecommerce: null });
-  dataLayer.push({
-    ...purchase,
-    eventCallback: () => void enCada((s) => void s.setItem(clave, '1')),
-    eventTimeout: 2000,
-  });
-  return true;
+    empujadas.add(id);
+    return true;
+  } catch {
+    // Se llama desde la página de gracias: si algo de la medición falla (un tag
+    // que tira adentro del push), la compra se tiene que ver igual.
+    return false;
+  }
 }

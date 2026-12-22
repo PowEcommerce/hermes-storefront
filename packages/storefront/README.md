@@ -232,13 +232,25 @@ const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) })
 | Dónde no | `localhost` y `*.hermescdn.app` (salvo con `?gtm_debug=1`) y las rutas de `skipPaths` |
 
 Montado dos veces carga una sola. Sin `<noscript>` (sin JavaScript no se mide).
-Los eventos de ecommerce los empuja la tienda a `window.dataLayer`. Para la
-compra, en la página de vuelta del checkout:
+Si el `<script>` lleva `nonce`, GTM se carga con el mismo.
 
-- `gtmPurchaseFrom(session)`, en el servidor: el evento `purchase` de una
-  checkout session, o null si no está paga. Con total y moneda, sin productos.
-- `trackGtmPurchase(purchase)`, en el navegador: lo empuja una sola vez por
-  pedido, aunque se recargue la página.
+**Los eventos de ecommerce** los empuja la tienda. Los `gtm…From` arman el evento
+con lo que devolvió la API (en el servidor o en el navegador) y `trackGtm` lo
+empuja en el navegador. Ninguno tira: sin datos devuelven `null`, y `trackGtm`
+devuelve `false` si no hay contenedor o si la medición falla.
+
+| | |
+|---|---|
+| `gtmViewItemListFrom(items, { brand, list, startIndex? })` | `view_item_list`. En la búsqueda, `list: GTM_SEARCH_LIST` |
+| `gtmSelectItemFrom(viewItemList, variantId)` | `select_item`, con la lista y la posición de ese listado |
+| `gtmViewItemFrom(product, { brand, category?, variant?, optionId? })` | `view_item` |
+| `gtmAddToCartFrom(added, { list? }?)` | `add_to_cart`, con la respuesta de `cart.addLine` |
+| `gtmRemoveFromCartFrom(line, units)` | `remove_from_cart` |
+| `gtmViewCartFrom(cart)` / `gtmBeginCheckoutFrom(cart)` | `view_cart` / `begin_checkout`, con el descuento repartido entre los productos |
+| `gtmPurchaseFrom(session)` | `purchase` de una checkout session, o null si no está paga. `value` sin envío y con productos; si la sesión no trae `items`, el total del pedido |
+| `trackGtm(event)` | Lo empuja. Cuándo hacerlo una sola vez lo decide la tienda |
+| `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
+| `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
 
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |

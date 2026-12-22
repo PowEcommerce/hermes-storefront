@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import type { CartLine as Linea } from '@hermesecommerce/storefront';
 import { goPersonalCartLines, trackGoPersonalQuantityChange } from '@hermesecommerce/storefront/gopersonal';
+import { gtmRemoveFromCartFrom, trackGtm } from '@hermesecommerce/storefront/gtm';
 import { cambiarCantidad } from '@/app/carrito/actions';
 import { preciosDeLinea } from '@/lib/precios';
 import { CART_EVENT } from './CartBadge';
@@ -25,6 +26,8 @@ export function CartLine({ line }: { line: Linea }) {
           to: qty,
           price: goPersonalCartLines([line])[0]?.price ?? null,
         });
+      // `remove_from_cart` con las unidades que se sacaron de verdad; subir la cantidad no es un evento.
+      if (r.ok) trackGtm(gtmRemoveFromCartFrom(line, line.quantity - (r.cantidad ?? qty)));
       window.dispatchEvent(new Event(CART_EVENT));
     });
 

@@ -4,10 +4,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { gtmViewItemFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { esNoEncontrado } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { AddToCart, type Talle as TalleUI } from '@/components/AddToCart';
 import { GoPersonalProducto } from '@/components/GoPersonal';
+import { MedirVista } from '@/components/Medir';
 import { precioDe, precioSinTalle, precioVisible, type Precio } from '@/lib/precios';
 import { cardFromRelacionado, cucardasDe, type ProductCardData } from '@/lib/catalog';
 import { Reviews } from '@/components/Reviews';
@@ -118,9 +121,17 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
   const categoria = p.categories?.[0];
   const titulo = p.title ?? slug;
 
+  // Google Tag Manager: `view_item`, uno por color que se muestra.
+  const medir = await getMedicion();
+  const otroColor = colorId !== (p.main_property?.option_id ?? null) ? delColor : null;
+  const vista =
+    medir &&
+    gtmViewItemFrom(p, { ...medir, category: p.categories?.[0]?.name, variant: otroColor, optionId: otroColor ? colorId : null });
+
   return (
     <div>
       {p.id != null && <GoPersonalProducto productId={p.id} />}
+      <MedirVista evento={vista} />
       <div className={styles.ficha}>
         <div className={styles.galeriaCelda}>
           <Galeria fotos={fotos} alt={titulo} />

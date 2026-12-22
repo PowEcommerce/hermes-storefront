@@ -54,7 +54,9 @@ export const GOOGLE_TAGS = {
     'https://*.googletagmanager.com',
     'https://*.google-analytics.com',
     'https://*.analytics.google.com',
+    'https://analytics.google.com', // el comodín no lo cubre
     'https://*.g.doubleclick.net',
+    'https://ad.doubleclick.net',
     'https://www.googleadservices.com',
     'https://google.com',
     'https://www.google.com',

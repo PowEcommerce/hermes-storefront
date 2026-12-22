@@ -604,44 +604,71 @@ sin tocar código ni volver a publicar. Sin contenedor no se carga nada.
 **No pegues también el código de GTM a mano**: podría medir todo dos veces.
 
 **Los eventos de ecommerce los manda tu tienda.** Hermes carga GTM, pero no sabe
-qué pantalla armaste. Empujalos a `window.dataLayer`; si GTM todavía no cargó,
-quedan guardados y salen cuando carga. Lo guardado vive en la página: si la
-persona se va antes de que GTM cargue (cierra, o un link que recarga), se pierde.
+qué pantalla armaste. **Las tiendas creadas con el generador desde la 0.5.0 ya
+los mandan todos**, con los mismos campos que el resto de las tiendas de Hermes:
+si no cambiás esas pantallas, no hagas nada.
 
-| Evento | Quién lo manda |
-|---|---|
-| `view_item_list`, `select_item`, `search` | La tienda: listados y buscador |
-| `view_item` | La tienda: ficha de producto |
-| `add_to_cart`, `remove_from_cart`, `view_cart` | La tienda: carrito |
-| `begin_checkout` | La tienda: al ir a pagar, antes de redirigir al checkout |
-| `add_shipping_info`, `add_payment_info` | El checkout de Pow. Con checkout propio, tu tienda |
-| `purchase` | **La página a la que vuelve el comprador**, una sola vez: ver abajo |
+| Evento | Quién lo manda | Cuándo |
+|---|---|---|
+| `view_item_list` | La tienda: categoría y búsqueda | Al mostrar el listado, y de nuevo con otra página, filtro u orden |
+| `select_item` | La tienda: categoría y búsqueda | Al tocar un producto del listado |
+| `view_item` | La tienda: ficha | Al mostrarla, y al elegir otro color |
+| `add_to_cart` | La tienda | Cuando la API confirmó que se agregó, con las unidades que entraron |
+| `remove_from_cart` | La tienda: carrito | Al quitar o restar, con las unidades que salieron. Sumar no manda nada |
+| `view_cart` | La tienda: carrito | Al entrar, si tiene productos |
+| `begin_checkout` | La tienda: carrito | Al tocar «Finalizar compra». El checkout de Pow no lo repite |
+| `add_shipping_info`, `add_payment_info` | El checkout de Pow. Con checkout propio, tu tienda | |
+| `purchase` | **La página a la que vuelve el comprador**, una sola vez: ver abajo | Con el pago acreditado |
 
-Cada línea del carrito y la respuesta de agregar (`POST /api/v2/cart/add`) traen
-`ga4_item`, el producto con el formato que pide Google. El navegador no llama a
-la API, así que **tu Server Action tiene que devolverlo** (la del template no lo
-hace: sumá `ga4_item: data.ga4_item` a su respuesta). Puede venir `null`.
+Recargar la página o volver a entrar es otra vista y se cuenta de nuevo, como en
+cualquier tienda. Volver a dibujarla (agregar al carrito, cambiar una cantidad) no.
 
-```ts
-// En un client component.
-import type { Schema } from '@hermesecommerce/storefront';
+**Si armaste tus pantallas**, usá los mismos helpers de
+`@hermesecommerce/storefront/gtm`. Los `gtm…From` arman el evento con lo que ya
+te devolvió la API, y `trackGtm` lo empuja. Ninguno tira: si falta un dato
+devuelven `null`, y si la medición falla `trackGtm` devuelve `false`. Sin
+contenedor no hacen nada.
 
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-  }
-}
+```tsx
+// En el servidor: la ficha.
+import { gtmBrandFrom, gtmViewItemFrom } from '@hermesecommerce/storefront/gtm';
+const brand = gtmBrandFrom(process.env.HERMES_TENANT);
+const evento = gtmViewItemFrom(producto, { brand, category: 'Remeras' });
 
-export function medirAgregado(ga4_item: Schema<'CarritoGa4Item'> | null | undefined) {
-  if (!ga4_item) return;
-  window.dataLayer = window.dataLayer ?? [];
-  window.dataLayer.push({ ecommerce: null });
-  window.dataLayer.push({
-    event: 'add_to_cart',
-    ecommerce: { currency: 'ARS', value: ga4_item.price * ga4_item.quantity, items: [ga4_item] },
-  });
+// En un client component que recibe `evento`. El ref evita medir dos veces la misma vista.
+import { trackGtm, type GtmEvent } from '@hermesecommerce/storefront/gtm';
+export function MedirVista({ evento }: { evento: GtmEvent | null }) {
+  const medido = useRef('');
+  useEffect(() => {
+    const id = evento?.ecommerce.items?.[0]?.item_id ?? '';
+    if (!evento || medido.current === id) return;
+    medido.current = id;
+    trackGtm(evento);
+  }, [evento]);
+  return null;
 }
 ```
+
+| Pantalla | Helper |
+|---|---|
+| Listado | `gtmViewItemListFrom(items, { brand, list: { id: slug, name }, startIndex })`. `startIndex` es la posición del primero: `(página - 1) * items_per_page`. En la búsqueda, `list: GTM_SEARCH_LIST` |
+| Toque en un producto | `gtmSelectItemFrom(eventoDelListado, variantId)` |
+| Ficha | `gtmViewItemFrom(producto, { brand, category, variant, optionId })`. `variant` y `optionId` sólo si se eligió otro color: la respuesta de `changeVariant` y el id del color |
+| Agregar | `gtmAddToCartFrom(data)`, con la respuesta de `cart.addLine` |
+| Quitar o restar | `gtmRemoveFromCartFrom(linea, unidades)` |
+| Carrito | `gtmViewCartFrom(cart)` |
+| Finalizar compra | `gtmBeginCheckoutFrom(cart)` |
+
+- **Agregar**: el navegador no llama a la API, así que tu Server Action tiene que
+  devolver el evento (`evento: gtmAddToCartFrom(data)`) y el botón lo empuja con
+  `trackGtm(r.evento)`.
+- **No esperes a la medición** para agregar, navegar ni ir a pagar.
+- **No sumes datos personales** (mail, teléfono, documento, dirección) a un evento.
+- Los precios van en pesos y ya con el descuento; lo que se descontó va en
+  `discount`. En el carrito, los descuentos se reparten entre los productos: el
+  `value` es el total del carrito, sin envío.
+- Si GTM todavía no cargó, los eventos quedan guardados y salen cuando carga. Lo
+  guardado vive en la página: si la persona se va antes, se pierde.
 
 **La compra (`purchase`).** Depende de cómo cobrás:
 
@@ -662,15 +689,16 @@ export function medirAgregado(ga4_item: Schema<'CarritoGa4Item'> | null | undefi
   ```
 
   Sale sólo con el pago acreditado y no se repite al recargar. Lleva el número de
-  pedido (`transaction_id`), el total con envío (`value`) y la moneda. **No lleva
-  los productos**: la sesión no los trae. Un pago pendiente (transferencia,
-  efectivo) no se mide en el navegador, salvo que el comprador vuelva a abrir la
-  página cuando ya se acreditó.
+  pedido (`transaction_id`), los productos (`items`), el total de los productos
+  sin envío (`value`), y el envío y el IVA aparte (`shipping`, `tax`). Si la
+  sesión viniera sin `items`, sale igual: sin productos y con el total del pedido
+  en `value`. Un pago pendiente (transferencia, efectivo) no se mide en el
+  navegador, salvo que el comprador vuelva a abrir la página cuando ya se acreditó.
 - **Checkout hosteado sin `return_url`**: lo manda la confirmación del checkout.
   No hagas nada.
 - **Checkout propio** ([6 (b)](#b-checkout-propio)): lo mandás vos en tu
   confirmación, cuando la API dice que el pedido está pago. Podés usar
-  `trackGtmPurchase` con tu propio evento, que sí puede llevar `items`:
+  `trackGtmPurchase` con tu propio evento (`value` sin el envío):
   `{ event: 'purchase', ecommerce: { transaction_id: String(order_id), value, currency, items } }`.
 
 El `transaction_id` tiene que ser siempre el número de pedido, como texto. Es el
@@ -691,14 +719,17 @@ const gtm = gtmFrom(config, { hosted: Boolean(process.env.HERMES_ENVIRONMENT) })
 ```
 
 `skipPaths` son las rutas donde no se mide: `/home/preview` es la vista previa del
-editor de inicio. Sumá también el `purchase` de la vuelta (arriba).
+editor de inicio. Sumá también los eventos y el `purchase` de la vuelta (arriba).
 
 **Si tu CSP es obligatoria** (no `Report-Only`):
 
-- El `<script>` es inline: necesita `'unsafe-inline'` o su `nonce`. Con `nonce`,
-  sumá `'strict-dynamic'` para que pueda cargar GTM.
+- El `<script>` es inline: necesita `'unsafe-inline'` o un `nonce`. Con `nonce`,
+  ponéselo a ese `<script nonce={nonce}>`: `gtmScript` le pasa el mismo a GTM. Lo
+  que GTM carga después pide además `'strict-dynamic'` o sus hosts.
 - Partí de `GOOGLE_TAGS` en `lib/security-headers.ts` del template: cubre GTM,
-  Analytics y las conversiones de Google Ads más comunes.
+  Analytics y las conversiones de Google Ads más comunes. Si lo copiaste de una
+  versión anterior, sumale a `hits` `https://analytics.google.com` (el comodín
+  `*.analytics.google.com` no lo incluye) y `https://ad.doubleclick.net`.
 - Lo que **no** cubre: `https://pagead2.googlesyndication.com` y
   `https://*.google.com` (Ads y audiencias), y los dominios de Google de otros
   países (`www.google.com.uy`…).
@@ -1424,5 +1455,5 @@ de confianza, o hablá con Pow.
       por una ruta de tu servidor con la IP del comprador, y con la app
       apagada `/buscar` sigue andando (búsqueda del listado).
 - [ ] Si la marca mide con Google: le pasaste el contenedor (`GTM-…`) a Pow, no
-      hay otro GTM pegado a mano, y la tienda manda sus eventos de ecommerce
+      hay otro GTM pegado a mano, y si cambiaste pantallas siguen sus eventos
       (ver [Google Tag Manager](#google-tag-manager)).

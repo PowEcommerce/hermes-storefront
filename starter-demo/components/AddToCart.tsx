@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useTransition, type ReactNode } from 'react';
 import { trackSearchAddToCart } from '@hermesecommerce/storefront/search';
 import { trackGoPersonalAddToCart } from '@hermesecommerce/storefront/gopersonal';
+import { trackGtm } from '@hermesecommerce/storefront/gtm';
 import { agregarAlCarrito, type ResultadoCarrito } from '@/app/carrito/actions';
 import type { PrecioVisible } from '@/lib/precios';
 import { CART_EVENT } from './CartBadge';
@@ -86,6 +87,7 @@ export function AddToCart({
             quantity: cantidad,
             price: talle?.centavos != null ? talle.centavos / 100 : null,
           });
+        trackGtm(r.evento);
       }
     });
   };

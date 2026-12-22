@@ -220,6 +220,23 @@ describe('gtmScript', () => {
     }
   });
 
+  it.each([['de la tienda', HOSTEADA], ['directo de Google', AFUERA]])('con nonce, el script de GTM lleva el mismo (%s)', (_n, settings) => {
+    const n = navegador();
+    const atributos: Record<string, string>[] = [];
+    n.w.document.currentScript = { nonce: 'abc123', getAttribute: () => null };
+    n.w.document.createElement = () => {
+      const a: Record<string, string> = {};
+      atributos.push(a);
+      return { setAttribute: (k: string, v: string) => void (a[k] = v) } as never;
+    };
+    n.correr(gtmScript(settings));
+    n.gesto('pointerdown');
+    vi.advanceTimersByTime(50);
+    n.pedidos[0].onerror?.(); // el respaldo de Google también
+    expect(atributos).toHaveLength(settings.gatewayPath ? 2 : 1);
+    for (const a of atributos) expect(a).toEqual({ nonce: 'abc123' });
+  });
+
   it('nada puede cerrar el <script>', () => {
     expect(gtmScript({ containerId: '</script>', gatewayPath: null })).toBe('');
     expect(gtmScript(HOSTEADA, { skipPaths: ['</script><script>alert(1)'] })).not.toMatch(/<\/|<script|<!--/i);
@@ -254,12 +271,19 @@ describe('purchase en la vuelta del checkout', () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
   };
-  const carga = async (local: unknown, sesion: unknown = storage()) => {
+  const carga = async (local: unknown, sesion: unknown = storage(), dataLayer?: unknown) => {
     vi.resetModules();
-    const w = { localStorage: local, sessionStorage: sesion } as { dataLayer?: Array<Record<string, any>> };
+    const w = { localStorage: local, sessionStorage: sesion, ...(dataLayer !== undefined ? { dataLayer } : {}) } as {
+      dataLayer?: Array<Record<string, any>>;
+    };
     vi.stubGlobal('window', w);
     const { trackGtmPurchase: medir } = await import('../src/gtm');
-    return { medir, compras: () => (w.dataLayer ?? []).filter((e) => e.event === 'purchase') };
+    return {
+      medir,
+      capa: () => w.dataLayer,
+      arreglar: () => void (w.dataLayer = []),
+      compras: () => (w.dataLayer ?? []).filter((e) => e.event === 'purchase'),
+    };
   };
   const compra = gtmPurchaseFrom(PAGA)!;
   afterEach(() => void vi.unstubAllGlobals());
@@ -288,6 +312,35 @@ describe('purchase en la vuelta del checkout', () => {
     const sesion = storage();
     sesion.setItem('purchase-enviado-987', '1');
     expect((await carga(storage(), sesion)).medir(compra)).toBe(false);
+  });
+
+  it('limpia el ecommerce anterior, y si GTM no contesta sigue a los 2 segundos', async () => {
+    const a = await carga(storage());
+    a.medir(compra);
+    expect(a.capa()).toEqual([
+      { ecommerce: null },
+      { ...compra, eventCallback: expect.any(Function), eventTimeout: 2000 },
+    ]);
+  });
+
+  it('un push que tira: false, sin tirar, y sale la próxima vez', async () => {
+    const local = storage();
+    const roto = Object.assign([], { push: () => { throw new Error('tag roto'); } });
+    const a = await carga(local, storage(), roto);
+    expect(a.medir(compra)).toBe(false);
+    a.arreglar();
+    expect(a.medir(compra)).toBe(true);
+    expect(a.compras()).toHaveLength(1);
+  });
+
+  it('un dataLayer que no es una lista: false, sin tirar ni pisarlo', async () => {
+    const push = vi.fn();
+    for (const raro of [{}, 'x', 7, { push }]) {
+      const a = await carga(storage(), storage(), raro);
+      expect(a.medir(compra)).toBe(false);
+      expect(a.capa()).toBe(raro);
+    }
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('sin storage (bloqueado) o en el servidor no tira', async () => {

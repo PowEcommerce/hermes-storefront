@@ -7,11 +7,14 @@
 // - Sin la app (o apagada): la búsqueda del listado (`catalog.products({ q })`).
 import type { Metadata } from 'next';
 import { redirect, unstable_rethrow } from 'next/navigation';
+import { GTM_SEARCH_LIST, gtmViewItemListFrom, type GtmProduct } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { cardFromBuscador, cardFromListado, paginas, type ProductCardData } from '@/lib/catalog';
 import { mensajeDeError } from '@/lib/errors';
+import { getMedicion } from '@/lib/gtm';
 import { Pagination } from '@/components/Pagination';
 import { ProductGrid } from '@/components/ProductCard';
+import { MedirListado } from '@/components/Medir';
 import { MedirBusqueda } from '@/components/MedirBusqueda';
 
 export async function generateMetadata({ searchParams }: PageProps<'/buscar'>): Promise<Metadata> {
@@ -47,6 +50,12 @@ export default async function BuscarPage({ searchParams }: PageProps<'/buscar'>)
 
 type SP = Awaited<PageProps<'/buscar'>['searchParams']>;
 
+/** `view_item_list` de los resultados (Google Tag Manager), o null sin contenedor. */
+async function medirResultados(productos: readonly GtmProduct[], startIndex: number) {
+  const medir = await getMedicion();
+  return medir && gtmViewItemListFrom(productos, { ...medir, list: GTM_SEARCH_LIST, startIndex });
+}
+
 async function conBuscadorInteligente(q: string, page: number, sp: SP) {
   const resultado = await hermes.catalog.search(q, { page_number: page });
   if (resultado.redirect) redirect(resultado.redirect);
@@ -67,7 +76,9 @@ async function conBuscadorInteligente(q: string, page: number, sp: SP) {
   return (
     <Resultados q={q} total={resultado.total} corregido={resultado.corrected_query}>
       <MedirBusqueda termino={q} total={resultado.total} attributionToken={resultado.attribution_token} productos={medidos}>
-        <ProductGrid products={productos} />
+        <MedirListado evento={await medirResultados(resultado.items, desde)}>
+          <ProductGrid products={productos} />
+        </MedirListado>
       </MedirBusqueda>
       <Pagination base="/buscar" searchParams={sp} page={page} pages={paginas(resultado.total, porPagina)} />
     </Resultados>
@@ -78,7 +89,9 @@ async function conElListado(q: string, page: number, sp: SP) {
   const listado = await hermes.catalog.products({ q, page_number: page });
   return (
     <Resultados q={q} total={listado.total} corregido={null}>
-      <ProductGrid products={listado.items.map(cardFromListado)} />
+      <MedirListado evento={await medirResultados(listado.items, (page - 1) * listado.items_per_page)}>
+        <ProductGrid products={listado.items.map(cardFromListado)} />
+      </MedirListado>
       <Pagination base="/buscar" searchParams={sp} page={page} pages={paginas(listado.total, listado.items_per_page)} />
     </Resultados>
   );

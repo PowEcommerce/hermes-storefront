@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const config = vi.hoisted(() => ({ get: vi.fn() }));
@@ -63,6 +63,8 @@ it('el layout lo monta una vez, primero en el <body> (escucha desde el primer ge
 
 describe('la compra en /checkout/vuelta', () => {
   const PAGA = { status: 'completed', payment_status: 'paid', order_id: 987, amount: 45999.9, currency: 'ARS' };
+  const conGtm = (gtm: string | null) => config.get.mockResolvedValue({ checkout: { config: { gtm } } });
+  beforeEach(() => void conGtm('GTM-ABC1234'));
   const medir = async (sesion: object, query: Record<string, string> = {}) => {
     checkoutSessions.get.mockResolvedValueOnce(sesion);
     const searchParams = Promise.resolve({ checkout_session_id: 'cs_abc', ...query });
@@ -75,6 +77,11 @@ describe('la compra en /checkout/vuelta', () => {
       event: 'purchase',
       ecommerce: { transaction_id: '987', value: 45999.9, currency: 'ARS' },
     });
+  });
+
+  it('sin contenedor no hay purchase', async () => {
+    conGtm(null);
+    expect((await medir(PAGA))?.purchase).toBeNull();
   });
 
   it('pendiente, rechazada o sin terminar: no hay purchase, diga lo que diga la query', async () => {

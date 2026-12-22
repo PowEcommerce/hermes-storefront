@@ -20,7 +20,7 @@ export function ProductGrid({ products, primeraFila = 0 }: { products: ProductCa
   return (
     <ul className={styles.grilla}>
       {products.map((p, i) => (
-        <li key={p.key}>
+        <li key={p.key} data-variante={p.variantId ?? undefined}>
           <ProductCard product={p} prioridad={i < primeraFila} />
         </li>
       ))}
