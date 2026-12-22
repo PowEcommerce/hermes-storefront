@@ -192,6 +192,14 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
   bloquear el render y manda páginas, vista de producto, carrito, compra y
   login/logout (`@hermesecommerce/storefront/gopersonal`). Con el push
   prendido, `/gp-firebase.js` sirve el service worker. Apagada: nada.
+- **Barra de carga y clicks.** Si la página siguiente tarda, aparece una barra
+  fina arriba de todo (`<NavigationProgress />` en
+  [`app/layout.tsx`](./app/layout.tsx); la prende
+  [`instrumentation-client.ts`](./instrumentation-client.ts)). El color es
+  `--navigation-progress-color`, en [`app/globals.css`](./app/globals.css). Para
+  sacarla, borrá el componente y ese archivo. `<LinkClickGuard />` y la regla
+  `-webkit-user-drag` evitan que mover apenas el mouse al tocar un link lo
+  arrastre y se pierda el click.
 - **Google Tag Manager.** Si la marca tiene un contenedor cargado en Hermes
   (`storefront/config` → `checkout.config.gtm`, leído en
   [`lib/gtm.ts`](./lib/gtm.ts)), el layout monta

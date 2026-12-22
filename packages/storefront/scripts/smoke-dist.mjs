@@ -107,3 +107,14 @@ for (const g of [await import('../dist/gtm.js'), require('../dist/gtm.cjs')]) {
   assert.equal(g.trackGtmPurchase(compra), false); // sin navegador
 }
 console.log('gtm: OK');
+
+// El subpath /navigation son client components: sin 'use client' en el dist/, el layout no buildea.
+for (const f of ['../dist/navigation.js', '../dist/navigation.cjs']) {
+  const codigo = readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(codigo.slice(0, 40), /["']use client["']/, `${f}: 'use client'`);
+  assert.match(codigo, /["']react["']/, `${f}: react externo`);
+}
+for (const n of [await import('../dist/navigation.js'), require('../dist/navigation.cjs')]) {
+  for (const k of ['NavigationProgress', 'LinkClickGuard', 'onRouterTransitionStart']) assert.equal(typeof n[k], 'function');
+}
+console.log('navigation: OK');
