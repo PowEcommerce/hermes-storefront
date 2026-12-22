@@ -297,11 +297,15 @@ jobs:
           set -euo pipefail
           echo "$SHA256  $TGZ" | sha256sum -c -
 
+      # Trusted publishing: npm acepta la publicación por OIDC, sin ningún
+      # token guardado. Pide npm 11.5.1 o superior, y Node 22 trae npm 10.
+      - name: npm con trusted publishing
+        run: npm install -g --ignore-scripts npm@11.21.3
+
       # --provenance: npm firma de qué repo, workflow y commit salió el
       # tarball (necesita id-token: write y el repo público).
       - name: Publicar
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ needs.build.outputs.dry_run }}
           TGZ: ./tarball/${{ needs.build.outputs.tgz }}
         run: |
