@@ -277,7 +277,7 @@ Para tiendas con Next.js (App Router, 15.3 o más nuevo). Las que crea
 
    Si ya exportás tu propia `onRouterTransitionStart`, llamá a ésta desde adentro.
 
-2. En `app/layout.tsx`, al principio del `<body>`:
+2. En `app/layout.tsx`, adentro del `<body>` (después de Google Tag Manager, si lo tenés):
 
    ```tsx
    import { LinkClickGuard, NavigationProgress } from '@hermesecommerce/storefront/navigation';
