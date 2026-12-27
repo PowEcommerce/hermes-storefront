@@ -1,6 +1,6 @@
 # Changelog de @hermesecommerce/create-store
 
-## Sin publicar
+## 0.8.0
 
 - Templates (demo y skeleton): la tienda dibuja **«Armá tu bloque»**
   (`PageBlock::Canvas`), en la home, las landings y la vista previa del editor:
