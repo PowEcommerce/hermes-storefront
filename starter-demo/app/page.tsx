@@ -10,7 +10,7 @@ import { ArrowRight } from 'lucide-react';
 import { hermes } from '@/lib/hermes';
 import { getBrand } from '@/lib/brand';
 import { cardFromListado } from '@/lib/catalog';
-import { getHomeBlocks, productsForBlocks } from '@/lib/content';
+import { categoryProductsForBlocks, getHomeBlocks, productsForBlocks } from '@/lib/content';
 import { ProductCard } from '@/components/ProductCard';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 import { FilaDeProductos } from '@/components/blocks/FilaDeProductos';
@@ -21,12 +21,12 @@ const DESTACADOS = 12;
 export default async function Home() {
   const [page, brand] = await Promise.all([getHomeBlocks(), getBrand()]);
   if (page.blocks.length) {
-    const products = await productsForBlocks(page);
+    const [products, productsByCategory] = await Promise.all([productsForBlocks(page), categoryProductsForBlocks(page)]);
     return (
       <>
         {/* El h1 de la home: los bloques del backoffice traen h2. */}
         <h1 className="ui-solo-lectores">{brand.name}</h1>
-        <PageBlocks page={page} products={products} />
+        <PageBlocks page={page} products={products} productsByCategory={productsByCategory} />
       </>
     );
   }

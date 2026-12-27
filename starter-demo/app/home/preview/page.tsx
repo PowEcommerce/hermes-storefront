@@ -12,10 +12,10 @@
 //     (lib/security-headers.ts, next.config.ts).
 // Los parámetros y los orígenes del admin: lib/preview.ts.
 import type { Metadata } from 'next';
-import { getHomePreview, productsForBlocks } from '@/lib/content';
+import { categoryProductsForBlocks, getHomePreview, productsForBlocks } from '@/lib/content';
 import { detalleDeError } from '@/lib/errors';
 import { pbTypeDelPreview, tokenDeVersion } from '@/lib/preview';
-import { PageBlocks } from '@/components/blocks/PageBlocks';
+import { PageBlocks, tiposQueDibuja } from '@/components/blocks/PageBlocks';
 import { PuenteDelEditor } from '@/components/blocks/PuenteDelEditor';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function VistaPrevia({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
+  // En todas las cargas, también sin bloques o con error: el editor lo espera.
+  const puente = <PuenteDelEditor bloques={tiposQueDibuja()} />;
   const pbType = pbTypeDelPreview(params.pb_type);
   const token = tokenDeVersion(params.home_version_token);
 
@@ -38,10 +40,15 @@ export default async function VistaPrevia({ searchParams }: { searchParams: Sear
     datos = await getHomePreview(pbType, token);
   } catch (e) {
     console.error('[hermes] vista previa de la home:', detalleDeError(e));
-    return <Aviso titulo="No se pudo cargar la vista previa" texto="Probá recargar en unos segundos." />;
+    return (
+      <>
+        <Aviso titulo="No se pudo cargar la vista previa" texto="Probá recargar en unos segundos." />
+        {puente}
+      </>
+    );
   }
   const { page, version } = datos;
-  const products = page.blocks.length ? await productsForBlocks(page) : [];
+  const [products, productsByCategory] = await Promise.all([productsForBlocks(page), categoryProductsForBlocks(page)]);
 
   return (
     <>
@@ -54,11 +61,11 @@ export default async function VistaPrevia({ searchParams }: { searchParams: Sear
         </div>
       )}
       {page.blocks.length ? (
-        <PageBlocks page={page} products={products} />
+        <PageBlocks page={page} products={products} productsByCategory={productsByCategory} />
       ) : (
         <Aviso titulo="Esta página todavía no tiene bloques" texto="Agregá el primero desde el editor de inicio." />
       )}
-      <PuenteDelEditor />
+      {puente}
     </>
   );
 }

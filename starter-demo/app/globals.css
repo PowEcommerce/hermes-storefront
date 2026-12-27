@@ -51,6 +51,34 @@
   --ui-header-alto-mobile: 64px;
   --ui-sangria: 30px;
   --ui-sangria-mobile: 16px;
+
+  /* «Armá tu bloque» (components/blocks/canvas/): los cuatro tamaños de título
+     que se eligen en el editor, el botón de la tienda y lo que tapa el header. */
+  --canvas-titulo-xl: 64px;
+  --canvas-titulo-l: 40px;
+  --canvas-titulo-m: 32px;
+  --canvas-titulo-s: 24px;
+  --canvas-titulo-peso: 500;
+  --canvas-titulo-alto: 1.05;
+  --canvas-titulo-espaciado: -0.01em;
+  --canvas-boton-fondo: var(--ui-primario);
+  --canvas-boton-texto: var(--ui-primario-texto);
+  --canvas-boton-alto: 48px;
+  --canvas-boton-relleno: 8px 24px;
+  --canvas-boton-borde-ancho: 2px;
+  --canvas-boton-esquinas: var(--ui-radio);
+  --canvas-boton-tamano: 16px;
+  --canvas-menu: var(--ui-header-alto);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --canvas-titulo-xl: 40px;
+    --canvas-titulo-l: 32px;
+    --canvas-titulo-m: 24px;
+    --canvas-titulo-s: 20px;
+    --canvas-menu: var(--ui-header-alto-mobile);
+  }
 }
 
 /*

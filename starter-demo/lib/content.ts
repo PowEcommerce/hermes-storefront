@@ -11,6 +11,8 @@ import {
   type PbType,
   type SkuProduct,
 } from '@hermesecommerce/storefront';
+import { productosDeLosCanvas } from './canvas';
+import { cardFromListado, type ProductCardData } from './catalog';
 import { hermes } from './hermes';
 import { detalleDeError } from './errors';
 import { linkOptions } from './links';
@@ -56,13 +58,13 @@ export const getLanding = cache(async (slug: string) => {
 const MAX_SKUS = 100;
 
 /**
- * Las tarjetas de TODOS los carruseles de SKUs de la página en un solo pedido
- * (en tandas de 100 si hiciera falta). Cada bloque toma las suyas con
- * `matchSkuRecords`. Si el endpoint falla, los carruseles no se dibujan y la
- * página sigue.
+ * Las tarjetas de TODOS los carruseles de SKUs de la página (y de los productos
+ * elegidos a mano en un «Armá tu bloque») en un solo pedido, en tandas de 100
+ * si hiciera falta. Cada bloque toma las suyas con `matchSkuRecords`. Si el
+ * endpoint falla, los carruseles no se dibujan y la página sigue.
  */
 export async function productsForBlocks(page: NormalizedPageBlocks): Promise<SkuProduct[]> {
-  const skus = collectPageSkus(page.blocks);
+  const skus = [...new Set([...collectPageSkus(page.blocks), ...productosDeLosCanvas(page.blocks).skus])];
   if (!skus.length) return [];
   const tandas: string[][] = [];
   for (let i = 0; i < skus.length; i += MAX_SKUS) tandas.push(skus.slice(i, i + MAX_SKUS));
@@ -73,4 +75,28 @@ export async function productsForBlocks(page: NormalizedPageBlocks): Promise<Sku
     console.error('[hermes] productos de los carruseles (items?skus=):', detalleDeError(e));
     return [];
   }
+}
+
+/** Las tarjetas de cada categoría que muestra un «Armá tu bloque», por slug. */
+export type ProductsByCategory = Readonly<Record<string, readonly ProductCardData[]>>;
+
+/**
+ * Los productos de las categorías elegidas en los «Armá tu bloque» de la página:
+ * un pedido por categoría (no por pieza), todos a la vez. Sin ninguna, no pide
+ * nada. La que falla queda vacía y la página sigue.
+ */
+export async function categoryProductsForBlocks(page: NormalizedPageBlocks): Promise<ProductsByCategory> {
+  const { categorias } = productosDeLosCanvas(page.blocks);
+  const tarjetas = await Promise.all(
+    [...categorias].map(async ([category, limit]): Promise<[string, ProductCardData[]]> => {
+      try {
+        const { items } = await hermes.catalog.products({ category, limit });
+        return [category, (items ?? []).map(cardFromListado)];
+      } catch (e) {
+        console.error(`[hermes] productos de la categoría ${category}:`, detalleDeError(e));
+        return [category, []];
+      }
+    }),
+  );
+  return Object.fromEntries(tarjetas);
 }
