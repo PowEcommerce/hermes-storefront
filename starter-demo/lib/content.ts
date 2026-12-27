@@ -81,13 +81,16 @@ export async function productsForBlocks(page: NormalizedPageBlocks): Promise<Sku
 /** Cuántas categorías se piden a la vez. */
 const CATEGORIAS_A_LA_VEZ = 6;
 
+/** Cuánto se espera a cada una: la página sale sin esos productos antes que no salir. */
+const ESPERA_POR_CATEGORIA_MS = 3000;
+
 /** Las tarjetas de cada categoría que muestra un «Armá tu bloque», por slug. */
 export type ProductsByCategory = Readonly<Record<string, readonly ProductCardData[]>>;
 
 /**
  * Los productos de las categorías elegidas en los «Armá tu bloque» de la página:
  * un pedido por categoría (no por pieza), de a `CATEGORIAS_A_LA_VEZ`. Sin ninguna,
- * no pide nada. La que falla queda vacía y la página sigue.
+ * no pide nada. La que falla o no contesta a tiempo queda vacía y la página sigue.
  */
 export async function categoryProductsForBlocks(page: NormalizedPageBlocks): Promise<ProductsByCategory> {
   const categorias = [...productosDeLosCanvas(page.blocks).categorias];
@@ -99,7 +102,10 @@ export async function categoryProductsForBlocks(page: NormalizedPageBlocks): Pro
 
 async function tarjetasDeCategoria([category, limit]: [string, number]): Promise<[string, ProductCardData[]]> {
   try {
-    const { items } = await hermes.catalog.products({ category, limit });
+    const { items } = await hermes.catalog.products(
+      { category, limit },
+      { signal: AbortSignal.timeout(ESPERA_POR_CATEGORIA_MS) },
+    );
     // Un producto vacío o sin variante se saltea: los demás salen igual.
     return [category, (items ?? []).filter((p) => p?.variant).map(cardFromListado)];
   } catch (e) {

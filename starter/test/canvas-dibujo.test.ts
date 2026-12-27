@@ -131,9 +131,26 @@ describe('los productos del bloque', () => {
     const page = pagina(sku, bloque(canvas([[productos, deCategoria], [{ ...deCategoria, limit: 12 }]])), bloque(canvas([[deCategoria]]), { id: 78 }));
     const [skus, categorias] = await Promise.all([productsForBlocks(page), categoryProductsForBlocks(page)]);
     expect(catalog.bySkus.mock.calls).toEqual([[['A', 'Z', 'B']]]);
-    expect(catalog.products.mock.calls).toEqual([[{ category: 'abrigos', limit: 12 }]]);
+    expect(catalog.products.mock.calls).toEqual([[{ category: 'abrigos', limit: 12 }, { signal: expect.any(AbortSignal) }]]);
     expect(skus).toHaveLength(1);
     expect(categorias.abrigos.map((t) => t.slug)).toEqual(['abrigo-1']);
+  });
+
+  it('una categoría que no contesta no frena la página: queda vacía y las demás salen', async () => {
+    const corte = new AbortController();
+    const espera = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(corte.signal);
+    catalog.products.mockImplementation(({ category }: { category: string }, { signal }: { signal: AbortSignal }) =>
+      category === 'colgada'
+        ? new Promise((_, falla) => signal.addEventListener('abort', () => falla(signal.reason)))
+        : Promise.resolve({ items: [delListado(1)] }),
+    );
+    const piezas = ['colgada', 'abrigos'].map((slug) => ({ ...deCategoria, id: slug, category_slug: slug }));
+    const pedido = categoryProductsForBlocks(conCanvas([piezas]));
+    corte.abort();
+    const r = await pedido;
+    expect([r.colgada.length, r.abrigos.length]).toEqual([0, 1]);
+    expect(espera).toHaveBeenCalledWith(3000);
+    espera.mockRestore();
   });
 
   it('muchas categorías se piden de a 6, sin perder ninguna', async () => {
