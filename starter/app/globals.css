@@ -24,6 +24,20 @@
 :root {
   --brand-font: ui-sans-serif;
   --navigation-progress-color: var(--brand-primary); /* la barra de carga al navegar */
+
+  /* «Armá tu bloque» (components/blocks/canvas/): los cuatro tamaños de título
+     que se eligen en el editor, el botón de la tienda y las esquinas. */
+  --canvas-titulo-xl: 48px;
+  --canvas-titulo-l: 36px;
+  --canvas-titulo-m: 24px;
+  --canvas-titulo-s: 20px;
+  --canvas-boton-fondo: var(--brand-primary);
+  --canvas-boton-texto: var(--brand-primary-fg);
+  --canvas-boton-relleno: 10px 20px;
+  --canvas-boton-esquinas: var(--brand-radius);
+  --canvas-foto-esquinas: var(--brand-radius);
+  --canvas-esquinas: var(--brand-radius);
+  --canvas-costado: 0px; /* sin fondo, alineado con la página, que ya tiene su margen */
 }
 
 body {

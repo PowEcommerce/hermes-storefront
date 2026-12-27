@@ -5,18 +5,23 @@ import { useEffect, useRef, useState } from 'react';
  * mp4 muteado en loop (como un gif): los <source> se ponen recién cuando el
  * video se acerca a la pantalla, así no se baja nada que no se vea. El de
  * mobile va con `media` (hasta 767px). Con "reducir movimiento" no arranca
- * solo: queda con controles.
+ * solo: queda con controles, o quieto si es de `fondo` (va detrás del contenido).
  */
 export function LazyVideo({
   src,
   mobileSrc,
   poster,
   eager,
+  fondo,
+  etiqueta,
 }: {
   src: string;
   mobileSrc?: string | null;
   poster?: string | null;
   eager?: boolean;
+  fondo?: boolean;
+  /** Qué se ve, para quien no ve la pantalla. */
+  etiqueta?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(Boolean(eager));
@@ -40,13 +45,24 @@ export function LazyVideo({
   useEffect(() => {
     const el = ref.current;
     if (!visible || !el) return;
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (quieto && fondo) el.preload = 'auto'; // el primer cuadro
     el.load();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) el.controls = true;
-    else el.play().catch(() => {});
-  }, [visible]);
+    if (!quieto) el.play().catch(() => {});
+    else if (!fondo) el.controls = true;
+  }, [visible, fondo]);
 
   return (
-    <video ref={ref} muted loop playsInline preload="none" poster={poster || undefined} className="block h-auto w-full">
+    <video
+      ref={ref}
+      muted
+      loop
+      playsInline
+      preload="none"
+      poster={poster || undefined}
+      aria-label={etiqueta}
+      className="block h-auto w-full"
+    >
       {visible && mobileSrc && mobileSrc !== src && <source src={mobileSrc} type="video/mp4" media="(max-width: 767px)" />}
       {visible && <source src={src} type="video/mp4" />}
     </video>

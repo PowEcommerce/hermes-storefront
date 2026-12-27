@@ -5,7 +5,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { hermes } from '@/lib/hermes';
-import { getLanding, productsForBlocks } from '@/lib/content';
+import { categoryProductsForBlocks, getLanding, productsForBlocks } from '@/lib/content';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 
 /** Las landings publicadas se prerenderizan (son pocas); una nueva se genera al primer pedido. */
@@ -35,11 +35,14 @@ export default async function LandingPage({ params }: PageProps<'/pages/[slug]'>
   // 404 → notFound(); un 5xx se tira (error.tsx) para no cachear un "no existe" falso.
   const landing = await getLanding(slug);
   if (!landing) notFound();
-  const products = await productsForBlocks(landing.blocks);
+  const [products, productsByCategory] = await Promise.all([
+    productsForBlocks(landing.blocks),
+    categoryProductsForBlocks(landing.blocks),
+  ]);
   return (
     <div className="space-y-8">
       {landing.title && <h1 className="sr-only">{landing.title}</h1>}
-      <PageBlocks page={landing.blocks} products={products} />
+      <PageBlocks page={landing.blocks} products={products} productsByCategory={productsByCategory} />
     </div>
   );
 }

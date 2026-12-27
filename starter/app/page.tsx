@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { hermes } from '@/lib/hermes';
 import { getBrand } from '@/lib/brand';
 import { cardFromListado } from '@/lib/catalog';
-import { getHomeBlocks, productsForBlocks } from '@/lib/content';
+import { categoryProductsForBlocks, getHomeBlocks, productsForBlocks } from '@/lib/content';
 import { ProductGrid } from '@/components/ProductCard';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 
@@ -16,8 +16,8 @@ const DESTACADOS = 8;
 export default async function Home() {
   const page = await getHomeBlocks();
   if (page.blocks.length) {
-    const products = await productsForBlocks(page);
-    return <PageBlocks page={page} products={products} />;
+    const [products, productsByCategory] = await Promise.all([productsForBlocks(page), categoryProductsForBlocks(page)]);
+    return <PageBlocks page={page} products={products} productsByCategory={productsByCategory} />;
   }
   return <HomeSinBloques />;
 }

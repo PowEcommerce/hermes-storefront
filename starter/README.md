@@ -110,16 +110,28 @@ Lo que la marca arma en el backoffice (Contenido → Home / Landings) se dibuja
 con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 
 - **Tipos soportados:** `Banner`, `BannerButton`, `RichText`, `Carousel`,
-  `SkuCarousel` (con solapas) y `Video` (mp4 o YouTube/Vimeo): el 98% de los
-  bloques activos de las marcas. Un tipo sin componente no se dibuja; en
+  `SkuCarousel` (con solapas), `Video` (mp4 o YouTube/Vimeo) y `Canvas`
+  («Armá tu bloque»). Un tipo sin componente no se dibuja; en
   desarrollo aparece un recuadro punteado y un `console.warn`. Para sumar o
   pisar uno: `<PageBlocks components={{ 'PageBlock::ShopTheLook': MiShop }} />`.
 - **Layout:** cada sección es una fila de una grilla de 12 columnas; el ancho
   de cada bloque sale de `bootstrap_class {xs, md}` (`normalizePageBlocks` del SDK).
-- **Productos de los carruseles:** se juntan los SKUs de TODOS los
-  `SkuCarousel` de la página en un solo `catalog.bySkus()` (tag `products`) y
-  cada bloque se queda con los suyos ([`lib/content.ts`](./lib/content.ts)).
-  Las tarjetas son las mismas de la PLP.
+- **«Armá tu bloque»** (`PageBlock::Canvas`): de 1 a 8 slides con títulos,
+  textos, botones, fotos, videos, productos y cuentas regresivas, cada pieza en
+  su lugar de una grilla de 12 columnas; en celular, una debajo de la otra. Las
+  reglas de lectura están en [`lib/canvas.ts`](./lib/canvas.ts) (una pieza mal
+  cargada o de un tipo nuevo se saltea y el resto se dibuja) y el dibujo en
+  [`CanvasBlock.tsx`](./components/blocks/CanvasBlock.tsx). Los productos van con
+  la tarjeta de la tienda. Para que quede con tu diseño, cambiá las variables
+  `--canvas-*` de `app/globals.css` (títulos, botón, esquinas); la lista
+  completa está arriba de todo en
+  [`Canvas.module.css`](./components/blocks/canvas/Canvas.module.css). El JS y el
+  CSS del bloque se bajan sólo en las páginas que lo tienen.
+- **Productos de los bloques:** se juntan los SKUs de TODOS los `SkuCarousel` y
+  `Canvas` de la página en un solo `catalog.bySkus()` (tag `products`) y cada
+  bloque se queda con los suyos ([`lib/content.ts`](./lib/content.ts)). Si un
+  `Canvas` muestra una categoría, se suma un pedido por cada categoría distinta
+  de la página. Las tarjetas son las mismas de la PLP.
 - **RichText:** el HTML del backoffice se **sanitiza en el servidor**
   ([`lib/sanitize.ts`](./lib/sanitize.ts), `sanitize-html` con lista blanca:
   sin `<script>`, `on*`, `style`; iframes sólo de YouTube/Vimeo).
@@ -159,7 +171,11 @@ bloques que la home (`PageBlocks`) para ese `pb_type` (`Main Store`,
 - **`noindex`** (metadata y `X-Robots-Tag`).
 - Habla con el editor por `postMessage` ([`components/blocks/PuenteDelEditor.tsx`](./components/blocks/PuenteDelEditor.tsx)):
   resalta el bloque que elegís en el admin y le avisa cuál tocás en la vista
-  previa.
+  previa. En cada carga manda `PREVIEW_READY` con los tipos de bloque que la
+  tienda dibuja, y el editor ofrece sólo ésos. La lista sale del registro
+  `BLOCKS` de `PageBlocks.tsx`: si sumás un tipo ahí, se avisa solo. Si lo
+  pasás por `components`, pasáselo también a `<PageBlocks>` y a
+  `tiposQueDibuja()` en la página de la vista previa.
 - Es la **única ruta embebible**, y sólo desde `https://hermes.pow.la` y
   `https://admin.pow.la` (ver abajo).
 

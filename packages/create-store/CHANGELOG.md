@@ -1,5 +1,18 @@
 # Changelog de @hermesecommerce/create-store
 
+## Sin publicar
+
+- Templates (demo y skeleton): la tienda dibuja **«Armá tu bloque»**
+  (`PageBlock::Canvas`), en la home, las landings y la vista previa del editor:
+  slides con títulos, textos, botones, fotos, videos, productos y cuentas
+  regresivas en una grilla libre (`components/blocks/CanvasBlock.tsx` y
+  `lib/canvas.ts`). Se ajusta a tu diseño con las variables `--canvas-*` de
+  `app/globals.css`. Una página sin el bloque no baja nada nuevo.
+- Templates (demo y skeleton): la vista previa le avisa al editor qué bloques
+  dibuja la tienda (`PREVIEW_READY`), y el editor ofrece sólo ésos.
+- Una tienda ya creada queda igual hasta que copies esos archivos: README del
+  template, «Page blocks».
+
 ## 0.7.0
 
 - Las tiendas nuevas piden `@hermesecommerce/storefront@^0.7.0`
