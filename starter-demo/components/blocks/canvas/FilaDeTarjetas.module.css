@@ -73,12 +73,13 @@
     transition: opacity 0.2s ease;
   }
 
+  /* Asoman un poco, hasta donde llega el margen del bloque (Canvas.module.css). */
   .anterior {
-    left: -12px;
+    left: calc(-1 * min(12px, var(--lado, 0px)));
   }
 
   .siguiente {
-    right: -12px;
+    right: calc(-1 * min(12px, var(--lado, 0px)));
   }
 
   .flecha:disabled {
