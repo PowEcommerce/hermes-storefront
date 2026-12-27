@@ -7,7 +7,7 @@
   slides con títulos, textos, botones, fotos, videos, productos y cuentas
   regresivas en una grilla libre (`components/blocks/CanvasBlock.tsx` y
   `lib/canvas.ts`). Se ajusta a tu diseño con las variables `--canvas-*` de
-  `app/globals.css`. Una página sin el bloque no baja nada nuevo.
+  `app/globals.css`. El JS y el CSS del bloque se bajan sólo donde está.
 - Templates (demo y skeleton): la vista previa le avisa al editor qué bloques
   dibuja la tienda (`PREVIEW_READY`), y el editor ofrece sólo ésos.
 - Una tienda ya creada queda igual hasta que copies esos archivos: README del

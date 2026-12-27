@@ -28,6 +28,19 @@ function alCruzar(cruces: IntersectionObserverEntry[]) {
   }
 }
 
+/**
+ * Frena o sigue lo que se mueve solo en un bloque. La marca (`data-quieto`) es lo
+ * que miran el CSS y los videos que todavía no se acercaron a la pantalla
+ * (LazyVideo): no arrancan si el bloque está frenado.
+ */
+export function frenar(bloque: Element, quieto: boolean): void {
+  bloque.toggleAttribute('data-quieto', quieto);
+  for (const video of bloque.querySelectorAll('video')) {
+    if (quieto) video.pause();
+    else if (video.querySelector('source')) video.play().catch(() => {});
+  }
+}
+
 /** Empieza a mirar las piezas con efecto de `raiz`. Devuelve con qué dejar de hacerlo. */
 export function vigilarEfectos(raiz: Element | null): () => void {
   if (!raiz || typeof IntersectionObserver !== 'function') return () => {};

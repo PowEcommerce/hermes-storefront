@@ -60,6 +60,15 @@ describe('«Armá tu bloque» en la página', () => {
     expect(solo).toContain('Frenar el movimiento');
   });
 
+  it('con sólo un video lleva un botón para pausarlo; con sólo una foto, no', async () => {
+    const video = `${CDN}/v.mp4`;
+    const botones = async (...slides: unknown[]) => cuantas(await dibujar(pagina(bloque(canvas([], { slides })))), 'Frenar el movimiento');
+    expect(await botones({ background: null, pieces: [{ ...foto, image: null, video }] })).toBe(1);
+    expect(await botones({ background: { video }, pieces: [titulo] })).toBe(1);
+    expect(await botones({ background: { video }, pieces: [titulo] }, { background: null, pieces: [titulo] })).toBe(1);
+    expect(await botones({ background: null, pieces: [foto] })).toBe(0);
+  });
+
   it('las piezas ocultas en celular quedan marcadas y el texto que corre se lee una vez', async () => {
     const h = await dibujar(conCanvas([[{ ...titulo, effect: 'marquee', mobile: { hidden: true, align: 'center' } }]]));
     expect(h).toMatch(/data-al-celular="center" data-sin-celular=""/);
@@ -125,6 +134,35 @@ describe('los productos del bloque', () => {
     expect(catalog.products.mock.calls).toEqual([[{ category: 'abrigos', limit: 12 }]]);
     expect(skus).toHaveLength(1);
     expect(categorias.abrigos.map((t) => t.slug)).toEqual(['abrigo-1']);
+  });
+
+  it('muchas categorías se piden de a 6, sin perder ninguna', async () => {
+    let enCurso = 0;
+    let maximo = 0;
+    catalog.products.mockImplementation(async ({ category }: { category: string }) => {
+      maximo = Math.max(maximo, ++enCurso);
+      await new Promise((listo) => setTimeout(listo, 1));
+      enCurso--;
+      if (category === 'c7') throw new Error('caída');
+      return { items: [delListado(Number(category.slice(1)) + 1)] };
+    });
+    const piezas = Array.from({ length: 160 }, (_, i) => ({ ...deCategoria, id: `q${i}`, category_slug: `c${i}` }));
+    const slides = Array.from({ length: 8 }, (_, s) => piezas.slice(s * 20, s * 20 + 20));
+    const r = await categoryProductsForBlocks(conCanvas(slides));
+    expect(maximo).toBe(6);
+    expect(catalog.products).toHaveBeenCalledTimes(160);
+    expect(Object.keys(r)).toHaveLength(160);
+    expect(Object.keys(r).filter((c) => r[c].length !== 1)).toEqual(['c7']);
+    expect(r.c159[0].slug).toBe('abrigo-160');
+  });
+
+  it('un producto vacío en la respuesta se saltea y los demás salen', async () => {
+    catalog.products.mockResolvedValue({ items: [null, delListado(1), undefined, { id: 9, variant: null }, delListado(2)] });
+    catalog.bySkus.mockResolvedValue({ records: [null, porSku('A'), undefined, porSku('B')] });
+    const page = conCanvas([[productos, { ...deCategoria, y: 5 }]]);
+    const [products, productsByCategory] = [await productsForBlocks(page), await categoryProductsForBlocks(page)];
+    expect(productsByCategory.abrigos.map((t) => t.slug)).toEqual(['abrigo-1', 'abrigo-2']);
+    expect(cuantas(await dibujar(page, { products, productsByCategory }), '<li')).toBe(4);
   });
 
   it('una página sin el bloque no pide nada de más, y si un pedido falla la página sigue', async () => {

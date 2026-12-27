@@ -7,6 +7,7 @@ import {
   leerCanvas,
   primeraFoto,
   productosDeLosCanvas,
+  seMueveSinParar,
   textoQueCorre,
   videoSoloEn,
 } from '../lib/canvas';
@@ -134,6 +135,22 @@ describe('fotos, videos y fondo', () => {
     const con = { background: { video: `${CDN}/v.mp4` }, pieces: [titulo] };
     expect(conFotoDeFondo(leerCanvas(canvas([], { slides: [con, con] }))!)).toBe(true);
     expect(conFotoDeFondo(leerCanvas(canvas([], { slides: [con, { background: { color: '#ffffff' }, pieces: [] }] }))!)).toBe(false);
+  });
+});
+
+describe('seMueveSinParar', () => {
+  const mueve = (pieza: Record<string, unknown>, background: unknown = null) =>
+    seMueveSinParar(leerCanvas(canvas([], { slides: [{ background, pieces: [titulo] }, { background: null, pieces: [pieza] }] }))!);
+  it('un video cuenta, sea una pieza o el fondo, de compu o de celular', () => {
+    const video = `${CDN}/v.mp4`;
+    expect(mueve({ ...foto, image: null, video })).toBe(true);
+    expect(mueve({ ...foto, video_mobile: video })).toBe(true);
+    expect(mueve(titulo, { video })).toBe(true);
+    expect(mueve(titulo, { image: `${CDN}/f.jpg`, video_mobile: video })).toBe(true);
+  });
+  it('un efecto que no termina, también; una foto o un efecto de entrada, no', () => {
+    expect(mueve({ ...titulo, effect: 'marquee' })).toBe(true);
+    expect(mueve({ ...foto, effect: 'rise' }, { image: `${CDN}/f.jpg` })).toBe(false);
   });
 });
 

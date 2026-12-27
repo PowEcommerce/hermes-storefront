@@ -70,33 +70,40 @@ export async function productsForBlocks(page: NormalizedPageBlocks): Promise<Sku
   for (let i = 0; i < skus.length; i += MAX_SKUS) tandas.push(skus.slice(i, i + MAX_SKUS));
   try {
     const res = await Promise.all(tandas.map((t) => hermes.catalog.bySkus(t)));
-    return res.flatMap((r) => r.records ?? []);
+    // Un record vacío rompería el dibujo de todos los carruseles.
+    return res.flatMap((r) => r.records ?? []).filter((r) => r != null);
   } catch (e) {
     console.error('[hermes] productos de los carruseles (items?skus=):', detalleDeError(e));
     return [];
   }
 }
 
+/** Cuántas categorías se piden a la vez. */
+const CATEGORIAS_A_LA_VEZ = 6;
+
 /** Las tarjetas de cada categoría que muestra un «Armá tu bloque», por slug. */
 export type ProductsByCategory = Readonly<Record<string, readonly ProductCardData[]>>;
 
 /**
  * Los productos de las categorías elegidas en los «Armá tu bloque» de la página:
- * un pedido por categoría (no por pieza), todos a la vez. Sin ninguna, no pide
- * nada. La que falla queda vacía y la página sigue.
+ * un pedido por categoría (no por pieza), de a `CATEGORIAS_A_LA_VEZ`. Sin ninguna,
+ * no pide nada. La que falla queda vacía y la página sigue.
  */
 export async function categoryProductsForBlocks(page: NormalizedPageBlocks): Promise<ProductsByCategory> {
-  const { categorias } = productosDeLosCanvas(page.blocks);
-  const tarjetas = await Promise.all(
-    [...categorias].map(async ([category, limit]): Promise<[string, ProductCardData[]]> => {
-      try {
-        const { items } = await hermes.catalog.products({ category, limit });
-        return [category, (items ?? []).map(cardFromListado)];
-      } catch (e) {
-        console.error(`[hermes] productos de la categoría ${category}:`, detalleDeError(e));
-        return [category, []];
-      }
-    }),
-  );
+  const categorias = [...productosDeLosCanvas(page.blocks).categorias];
+  const tarjetas: [string, ProductCardData[]][] = [];
+  for (let i = 0; i < categorias.length; i += CATEGORIAS_A_LA_VEZ)
+    tarjetas.push(...(await Promise.all(categorias.slice(i, i + CATEGORIAS_A_LA_VEZ).map(tarjetasDeCategoria))));
   return Object.fromEntries(tarjetas);
+}
+
+async function tarjetasDeCategoria([category, limit]: [string, number]): Promise<[string, ProductCardData[]]> {
+  try {
+    const { items } = await hermes.catalog.products({ category, limit });
+    // Un producto vacío o sin variante se saltea: los demás salen igual.
+    return [category, (items ?? []).filter((p) => p?.variant).map(cardFromListado)];
+  } catch (e) {
+    console.error(`[hermes] productos de la categoría ${category}:`, detalleDeError(e));
+    return [category, []];
+  }
 }

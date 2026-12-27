@@ -43,7 +43,7 @@ const EFECTOS: Record<ContenidoDePieza['tipo'], readonly Efecto[]> = {
   countdown: ['rise', 'pulse'],
 };
 
-/** Los que no terminan solos: el bloque lleva el botón para frenarlos. */
+/** Los que no terminan solos. */
 const SIN_FIN: readonly (Efecto | null)[] = ['marquee', 'pulse', 'zoom'];
 
 /** Las esperas que se pueden elegir para un efecto, en ms. */
@@ -369,9 +369,15 @@ export function anclaDe(valor: unknown): string | null {
   return ancla.length <= 50 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(ancla) ? ancla : null;
 }
 
-/** ¿Hay algo en el bloque que se mueva sin parar? */
+const conVideo = (medio: Medio | null | undefined): boolean => Boolean(medio?.video ?? medio?.videoCelular);
+
+/** ¿Hay algo que se mueva sin parar (un efecto o un video)? El bloque lleva el botón para frenarlo. */
 export const seMueveSinParar = (canvas: Canvas): boolean =>
-  canvas.slides.some((s) => s.piezas.some((p) => SIN_FIN.includes(p.efecto)));
+  canvas.slides.some(
+    (s) =>
+      conVideo(s.fondo?.medio) ||
+      s.piezas.some((p) => SIN_FIN.includes(p.efecto) || (p.contenido.tipo === 'media' && conVideo(p.contenido.medio))),
+  );
 
 /** ¿Todos los slides tienen foto o video de fondo? */
 export const conFotoDeFondo = (canvas: Canvas): boolean => canvas.slides.every((s) => s.fondo?.medio);

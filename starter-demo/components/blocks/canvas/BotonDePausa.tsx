@@ -1,17 +1,18 @@
 'use client';
 import { useState, type MouseEvent } from 'react';
+import { frenar } from './efectos';
 import styles from './Canvas.module.css';
 
 /**
- * Frena y vuelve a prender lo que se mueve solo en el bloque (el texto que
- * corre, el latido, el zoom, los slides que pasan). La marca va en el bloque
- * (`data-quieto`), que es lo que mira el CSS; `alCambiar`, para el carrusel.
+ * Frena y vuelve a prender lo que se mueve solo en el bloque: el texto que
+ * corre, el latido, el zoom, los videos y, con `alCambiar`, los slides que pasan.
  */
 export function BotonDePausa({ alCambiar }: { alCambiar?: (quieto: boolean) => void }) {
   const [quieto, setQuieto] = useState(false);
   const cambiar = (e: MouseEvent<HTMLButtonElement>) => {
     setQuieto(!quieto);
-    e.currentTarget.closest('[data-canvas]')?.toggleAttribute('data-quieto', !quieto);
+    const bloque = e.currentTarget.closest('[data-canvas]');
+    if (bloque) frenar(bloque, !quieto);
     alCambiar?.(!quieto);
   };
   return (

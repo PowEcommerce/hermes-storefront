@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
  * video se acerca a la pantalla, así no se baja nada que no se vea. El de
  * mobile va con `media` (hasta 767px). Con "reducir movimiento" no arranca
  * solo: queda con controles, o quieto si es de `fondo` (va detrás del contenido).
+ * Tampoco arranca en un «Armá tu bloque» frenado con su botón (`data-quieto`).
  */
 export function LazyVideo({
   src,
@@ -45,11 +46,12 @@ export function LazyVideo({
   useEffect(() => {
     const el = ref.current;
     if (!visible || !el) return;
-    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (quieto && fondo) el.preload = 'auto'; // el primer cuadro
+    const menosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const quieto = menosMovimiento || el.closest('[data-quieto]') !== null;
+    if (menosMovimiento && !fondo) el.controls = true;
+    else if (quieto) el.preload = 'auto'; // el primer cuadro
     el.load();
     if (!quieto) el.play().catch(() => {});
-    else if (!fondo) el.controls = true;
   }, [visible, fondo]);
 
   return (
