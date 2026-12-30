@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ORIGENES_DEL_EDITOR, RUTA_DE_PREVIEW, RUTAS_DE_PREVIEW, pbTypeDelPreview, tokenDeVersion, versionDeLaRespuesta } from '../lib/preview';
 import { reglasDeHeaders, securityHeaders } from '../lib/security-headers';
@@ -18,6 +20,14 @@ function headersDe(ruta: string, env: Record<string, string | undefined> = { NOD
   }
   return out;
 }
+
+it('las vistas previas nunca se guardan ni se indexan', () => {
+  for (const f of ['home', 'categoria']) {
+    const pagina = readFileSync(join(__dirname, `../app/${f}/preview/page.tsx`), 'utf8');
+    expect(pagina, f).toMatch(/^export const dynamic = 'force-dynamic';$/m);
+    expect(pagina, f).toContain('robots: { index: false, follow: false }');
+  }
+});
 
 describe('pbTypeDelPreview', () => {
   it('Main Store, vacío o desconocido → sin parámetro (la home de la tienda)', () => {

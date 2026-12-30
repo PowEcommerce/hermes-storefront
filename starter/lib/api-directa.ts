@@ -1,6 +1,7 @@
 // Los pedidos a la API que el SDK todavía no trae: las redirecciones
 // (lib/redirecciones.ts) y los links que arman el carrito
 // (lib/carrito-por-link.ts). Sin `server-only`: también lo usa el middleware.
+import { DEFAULT_API_URL } from '@hermesecommerce/storefront';
 
 interface Opciones {
   /** La IP de quien navega: sin ella, la API cuenta sus topes para toda la tienda junta. */
@@ -13,7 +14,7 @@ interface Opciones {
 export async function pedirALaApi(ruta: string, init: RequestInit, { ip, timeoutMs }: Opciones): Promise<Response> {
   const env = (k: string) => process.env[k]?.trim() || undefined;
   // El hosting carga HERMES_API_URL terminada en /api; se recorta como en el SDK.
-  const api = (env('HERMES_API_URL') ?? 'https://api.pow.la').replace(/\/+$/, '').replace(/\/api$/, '');
+  const api = (env('HERMES_API_URL') ?? DEFAULT_API_URL).replace(/\/+$/, '').replace(/\/api$/, '');
   const publico = env('HERMES_PUBLIC_TOKEN');
   const privado = env('HERMES_PRIVATE_TOKEN');
   const tenant = env('HERMES_TENANT');

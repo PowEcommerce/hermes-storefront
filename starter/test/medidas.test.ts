@@ -58,6 +58,35 @@ describe('la foto de un bloque reserva su lugar', () => {
     expect(pedir).not.toHaveBeenCalled();
   });
 
+  it('sólo le pregunta al CDN de Hermes, no a uno que se le parezca', async () => {
+    for (const host of ['xpowcdn.com', 'a.powcdn.com.evil.com', 'evil.com/a.powcdn.com']) await dibujar({ image: `https://${host}/a.jpg`, mobileImage: null });
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it('una página con muchas fotos no pasa el tope de pedidos del hosting; las que faltan, en la visita siguiente', async () => {
+    // En el servidor de Next `cache` guarda por página; acá, a mano.
+    let pagina = new Map<unknown, unknown>();
+    vi.resetModules();
+    vi.doMock('react', async (original) => ({
+      ...(await original<typeof import('react')>()),
+      cache: (f: (...a: unknown[]) => unknown) => (...a: unknown[]) => {
+        const k = a.length ? a[0] : f;
+        if (!pagina.has(k)) pagina.set(k, f(...a));
+        return pagina.get(k);
+      },
+    }));
+    const { medidasDeFoto } = await import('../lib/medidas');
+    vi.doUnmock('react');
+    pedir.mockImplementation(async () => Response.json(MEDIDAS['compu_1.jpg']));
+    const visita = async () => {
+      pagina = new Map();
+      pedir.mockClear();
+      const r = await Promise.all(Array.from({ length: 45 }, (_, i) => medidasDeFoto(`https://a.powcdn.com/${i}.jpg`)));
+      return [pedir.mock.calls.length, r.filter(Boolean).length];
+    };
+    expect([await visita(), await visita(), await visita(), await visita()]).toEqual([[20, 20], [20, 40], [5, 45], [0, 45]]);
+  });
+
   it('una foto ya medida no se vuelve a pedir en la visita siguiente', async () => {
     await dibujar();
     expect(etiqueta(await dibujar(), 'img')).toContain('width="2880" height="840"');

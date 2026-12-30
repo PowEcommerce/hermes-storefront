@@ -32,13 +32,17 @@ export const esRutaPropia = (ruta: string) => PROPIAS.some((r) => r.test(ruta));
 export const esRuido = (ruta: string) =>
   ruta.length > 600 || /\.(?!html?$)[a-z0-9]{1,6}$/i.test(ruta) || /^\/(\.|wp-|cgi-bin|_next|\.well-known)/i.test(ruta);
 
-const minuscula = (tramo: string) => {
+/**
+ * El slug de un `params` de Next, que llega como está en la URL (`pa%C3%B1uelo`):
+ * el SDK y `ROUTES` lo codifican ellos, y dos veces es otra página.
+ */
+export function slugDe(param: string): string {
   try {
-    return encodeURIComponent(decodeURIComponent(tramo).trim().toLowerCase());
+    return decodeURIComponent(param);
   } catch {
-    return tramo.toLowerCase();
+    return param;
   }
-};
+}
 
 /** Un número de página escrito en la URL (1 a 9999), o null. */
 export function numeroDePagina(v: string | null | undefined): number | null {
@@ -51,12 +55,14 @@ export const rutaDePagina = (categoria: string, n: number) => (n > 1 ? `${catego
 
 /**
  * La URL definitiva de un pedido (`/ruta?query`), o null si ya lo es. Resuelve
- * TODO junto para que la redirección sea un solo salto:
+ * TODO junto para que la redirección sea un solo salto. El slug queda como vino:
+ * hay productos con mayúsculas y la API las distingue. De eso se ocupa la página
+ * (`irASlugReal` y `probarEnMinusculas`, en lib/no-encontrada.ts).
  *
- *   /categoria/JEANS/?page=2&color=AZUL → /categorias/jeans/pagina/2?color=AZUL
+ *   /categoria/jeans/?page=2&color=AZUL → /categorias/jeans/pagina/2?color=AZUL
  *   /categorias/mujer/jeans             → /categorias/jeans
  *   /categorias/jeans/pagina/1          → /categorias/jeans
- *   /producto/Remera                    → /productos/remera
+ *   /producto/Remera                    → /productos/Remera
  *   /carrito/                           → /carrito
  */
 export function urlDefinitiva(ruta: string, search: string): string | null {
@@ -67,12 +73,12 @@ export function urlDefinitiva(ruta: string, search: string): string | null {
   const m = /^\/(categoria|producto)s?\/(.+)$/i.exec(nueva);
 
   if (m && m[1].toLowerCase() === 'producto') {
-    nueva = `/productos/${minuscula(m[2].split('/')[0])}`;
+    nueva = `/productos/${m[2].split('/')[0]}`;
   } else if (m) {
     const tramos = m[2].split('/');
     const i = tramos.findIndex((t, k) => k > 0 && t.toLowerCase() === 'pagina');
     const pedida = i > 0 ? tramos[i + 1] : undefined;
-    const slug = minuscula((i > 0 ? tramos.slice(0, i) : tramos).at(-1)!);
+    const slug = (i > 0 ? tramos.slice(0, i) : tramos).at(-1)!;
     // `?page=N` es la forma vieja de la paginación; en una categoría nunca queda.
     const deLaQuery = numeroDePagina(query.get('page'));
     query.delete('page');

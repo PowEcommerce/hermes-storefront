@@ -7,6 +7,7 @@ import { cache } from 'react';
 import {
   collectPageSkus,
   normalizePageBlocks,
+  resolveHref,
   type NormalizedPageBlocks,
   type PbType,
   type SkuProduct,
@@ -14,19 +15,28 @@ import {
 import { productosDeLosCanvas } from './canvas';
 import { cardFromListado, type ProductCardData } from './catalog';
 import { hermes } from './hermes';
-import { detalleDeError, esNoEncontrado } from './errors';
+import { detalleDeError, esNoEncontrado, esPasajero } from './errors';
 import { franjaDe, franjaVacia, hayDisenos, type Franja } from './franja';
-import { linkOptions } from './links';
+import { ROUTES, linkOptions } from './links';
 import { versionDeLaRespuesta, type VersionEnPreview } from './preview';
 import { skusDeLosLooks } from './shop-the-look';
+import { slugDe } from './urls';
 
 export { ROUTES, brandHosts, linkOptions } from './links';
 
-/** Bloques de la home ya normalizados. Sin bloques (o con la API caída) → secciones vacías. */
+/** ¿Atiende visitas? En el build y en desarrollo no: ahí la home sale aunque la API no conteste. */
+const publicada = () => process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build';
+
+/**
+ * Bloques de la home ya normalizados. Sin bloques → secciones vacías. En la
+ * tienda publicada, una API que no contesta TIRA: la home de respaldo quedaría
+ * guardada en lugar de la que armó la marca.
+ */
 export const getHomeBlocks = cache(async (pbType?: PbType): Promise<NormalizedPageBlocks> => {
   try {
     return normalizePageBlocks(await hermes.content.home({ pbType }), linkOptions());
   } catch (e) {
+    if (publicada() && esPasajero(e)) throw e;
     console.error('[hermes] page blocks de la home:', detalleDeError(e));
     return { sections: [], blocks: [] };
   }
@@ -53,8 +63,18 @@ export async function getHomePreview(
 export const getLanding = cache(async (slug: string) => {
   const landing = await hermes.content.landing(slug);
   if (!landing) return null;
+  // Despublicada con «destino al despublicar»: Hermes contesta 200 con `redirect` y sin bloques.
+  const { redirect } = landing as { redirect?: { to?: unknown } }; // el tipo del SDK 0.7.0 no lo trae
+  if (redirect) return { redirect };
   return { ...landing, blocks: normalizePageBlocks(landing, linkOptions()) };
 });
+
+/** A dónde va una landing despublicada, o null si no tiene destino (o es ella misma). */
+export function destinoDeLanding(landing: Awaited<ReturnType<typeof getLanding>>, slug: string): string | null {
+  const to = landing && 'redirect' in landing ? landing.redirect?.to : null;
+  const href = typeof to === 'string' ? resolveHref(to, linkOptions())?.href : null;
+  return href && slugDe(href.split(/[?#]/)[0]) !== slugDe(ROUTES.landing(slug)) ? href : null;
+}
 
 // El SDK (0.7.0) todavía no trae estos dos pedidos: van por el cliente genérico,
 // con los tags y la vigencia a mano. Cuando los sume, usar los suyos.

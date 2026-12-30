@@ -44,6 +44,13 @@ describe('PuenteDelEditor', () => {
     expect(mensajes).toContainEqual({ type: 'BLOCK_CLICK', blockIndex: 2 });
     alMensaje({ origin: 'https://hermes.pow.la', data: { type: 'HIGHLIGHT_BLOCK', blockIndex: 2 } });
     expect(caja.style.outline).toContain('solid');
+    // Sólo le hace caso al admin.
+    for (const origin of ['https://evil.com', 'https://hermes.pow.la.evil.com', 'http://hermes.pow.la', 'null', '']) {
+      alMensaje({ origin, data: { type: 'CLEAR_HIGHLIGHT' } });
+      expect(caja.style.outline, origin).toContain('solid');
+    }
+    alMensaje({ origin: 'https://admin.pow.la', data: { type: 'CLEAR_HIGHLIGHT' } });
+    expect(caja.style.outline).toBe('');
   });
 
   it('abierta sola, no avisa ni escucha nada', () => {

@@ -91,7 +91,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | Ruta | Qué hace | Render |
 |---|---|---|
 | `/` | Los **page blocks** de la home (`content.home()`); si la marca no tiene ninguno, banner de la marca + destacados (`catalog.products`) | estático + ISR (tags `home-page-blocks`, `products`…) |
-| `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | prerender de las publicadas + ISR (tags `landings`, `landing-<slug>`) |
+| `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | ISR: se arma en la primera visita (tags `landings`, `landing-<slug>`). Despublicada con destino, redirige ahí |
 | `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | dinámico, datos cacheados por tags |
 | `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | dinámico, datos cacheados por tags |
 | `/productos/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
@@ -166,10 +166,12 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 ### SEO
 
 - **Una URL por página** ([`lib/urls.ts`](./lib/urls.ts), [`middleware.ts`](./middleware.ts)):
-  plural, minúsculas, sin barra final y con la paginación en la ruta
+  plural, sin barra final y con la paginación en la ruta
   (`/categorias/jeans/pagina/2`). Cualquier otra forma (`/producto/x`,
-  `/categorias/JEANS`, `?page=2`, `/pagina/1`) va con un 308 a la definitiva,
-  en un solo salto.
+  `?page=2`, `/pagina/1`) va con un 308 a la definitiva, en un solo salto. El
+  slug se pide como está en la URL, porque la API distingue mayúsculas; si así
+  no existe, la página prueba en minúsculas y redirige
+  ([`lib/no-encontrada.ts`](./lib/no-encontrada.ts)).
 - **Canonical, título, descripción y Open Graph** ([`lib/seo.ts`](./lib/seo.ts)):
   toda página indexable los arma con `metadatos()`. Los filtros, el orden,
   `?color=` y la medición van a la URL limpia; cada página del listado, a sí
@@ -182,8 +184,9 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
   contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
-  nada, salvo la lista de las dadas de baja (410), una vez cada 5 minutos
-  ([`lib/bajas.ts`](./lib/bajas.ts)). **Si agregás una página en `app/`, sumala a `PROPIAS`** en
+  nada, salvo la lista de las dadas de baja (410), guardada
+  ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
+  minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).
 - **Las rutas van en plural** porque así las arma Hermes en los mails, los feeds
   de productos, los avisos de stock, el buscador y las redirecciones: con otras,

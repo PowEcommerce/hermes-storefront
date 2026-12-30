@@ -65,6 +65,7 @@ describe('robots y sitemap', () => {
     const t = textoDeRobots(O);
     expect(t.match(/User-agent/g)).toHaveLength(1);
     expect(t).not.toMatch(/Disallow: \/$/m);
+    for (const r of ['/carrito', '/checkout', '/cuenta', '/buscar', '/home/preview', '/categoria/preview']) expect(t.split('\n')).toContain(`Disallow: ${r}`);
     expect(t).toContain(`Sitemap: ${O}/sitemap.xml`);
     expect(t).not.toContain('#');
     expect(textoDeRobots(O, false)).toMatch(/^# Falta configurar CANONICAL_HOST/);
@@ -75,7 +76,8 @@ describe('robots y sitemap', () => {
     expect(x).not.toContain('lastmod');
     expect(xmlDeIndice(O).match(/<sitemap>/g)).toHaveLength(3);
   });
-  it('sin datos: 503, nunca un XML vacío', async () => {
+  it('sin direcciones no hay XML', () => expect(xmlDeUrls([])).toBeNull());
+  it('si no se pudo leer: 503, nunca un XML vacío', async () => {
     const e = console.error;
     console.error = () => {};
     const r = await responderSitemap(() => Promise.reject(new Error('x')));

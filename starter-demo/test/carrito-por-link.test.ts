@@ -122,6 +122,14 @@ describe('recuperarCarrito', () => {
   });
 });
 
+it('ningún pedido del carrito se guarda en la caché: sería el de otra persona', async () => {
+  respuesta = json({ success: true, items: [] });
+  await armarCarrito({ items: '501:1' }, {});
+  await recuperarCarrito({ tipo: 'pedido', r: R }, {});
+  await recuperarCarrito({ tipo: 'carrito', r: R }, {});
+  expect(pedidos.map((p) => p.init.cache)).toEqual(['no-store', 'no-store', 'no-store']);
+});
+
 describe('redirigirAlRecupero', () => {
   const ir = (query: string) => redirigirAlRecupero(new Request(`https://t.test/ordenes/9/recuperar${query}`), 'pedido');
 

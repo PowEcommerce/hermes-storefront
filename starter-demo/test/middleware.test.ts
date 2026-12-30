@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_API_URL } from '@hermesecommerce/storefront';
 
 const api = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 let bajas: () => Response = () => Response.json({ paths: [] });
@@ -40,7 +41,7 @@ describe('middleware', () => {
   });
 
   it('normaliza con un 308, sin consultar la API', async () => {
-    const r = await pedir('/categoria/JEANS/?page=2');
+    const r = await pedir('/categoria/jeans/?page=2');
     expect([r.status, r.headers.get('location')]).toEqual([308, 'https://www.marca.com/categorias/jeans/pagina/2']);
     expect(r.headers.get('cache-control')).toBe('public, max-age=3600');
     expect((await pedir('/categoria/x?page=2&gclid=1')).headers.get('location')).toBe('https://www.marca.com/categorias/x/pagina/2?gclid=1');
@@ -60,16 +61,16 @@ describe('middleware', () => {
     expect([r.status, r.headers.get('location')]).toEqual([301, 'https://www.marca.com/productos/remera?utm_source=x']);
     expect(r.headers.get('cache-control')).toBe('public, max-age=3600');
     const [url, init] = api.mock.calls[0];
-    expect(url).toBe('https://api.pow.la/api/v2/redirects/resolve?url=%2Fremera%2Fp');
+    expect(url).toBe(`${DEFAULT_API_URL}/api/v2/redirects/resolve?url=%2Fremera%2Fp`);
     expect(new Headers(init?.headers).get('x-storefront-token')).toBe('pst_x');
     // Sin User-Agent el firewall de la API contesta 403 y la URL vieja da 503.
     expect(new Headers(init?.headers).get('user-agent')).toBeTruthy();
   });
 
   it('HERMES_API_URL terminada en /api (así la carga el hosting) no la duplica', async () => {
-    vi.stubEnv('HERMES_API_URL', 'https://api.pow.la/api/');
+    vi.stubEnv('HERMES_API_URL', 'https://api.test/api/');
     await pedir('/remera/p');
-    expect(consultas()[0][0]).toBe('https://api.pow.la/api/v2/redirects/resolve?url=%2Fremera%2Fp');
+    expect(consultas()[0][0]).toBe('https://api.test/api/v2/redirects/resolve?url=%2Fremera%2Fp');
   });
 
   it('el destino recibe la medición de la visita, sin pisar la suya ni pasar lo demás', async () => {
@@ -121,6 +122,11 @@ describe('middleware', () => {
     const [sin, con] = consultas().map(([, init]) => new Headers(init?.headers));
     expect([sin.get('x-visitor-ip'), sin.get('x-storefront-token')]).toEqual([null, 'pst_x']);
     expect([con.get('x-visitor-ip'), con.get('x-storefront-private-token'), con.get('x-storefront-token')]).toEqual(['200.1.2.3', 'psk_x', null]);
+  });
+
+  it('una dirección mal codificada: 400, no un error de la tienda', async () => {
+    for (const u of ['/productos/%E0%A4%A', '/categoria/50%/']) expect((await pedir(u)).status).toBe(400);
+    expect((await pedir('/productos/50%25')).headers.get('x-middleware-next')).toBe('1');
   });
 
   it('nunca redirige a otro sitio', async () => {

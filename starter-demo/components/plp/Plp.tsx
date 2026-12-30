@@ -7,14 +7,14 @@ import { notFound } from 'next/navigation';
 import { gtmViewItemListFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { categoryProductsForBlocks, getBloquesDeCategoria, productsForBlocks } from '@/lib/content';
-import { cardFromListado, elegidos, facetasDe, paginas, queryDeLaUrl } from '@/lib/catalog';
+import { cardFromListado, elegidos, facetasDe, paginas, queryDeLaUrl, RESERVADOS } from '@/lib/catalog';
 import { migasDeCategoria } from '@/lib/categorias';
 import { esNoEncontrado } from '@/lib/errors';
 import { franjaVacia, todosLosBloques, type Franja } from '@/lib/franja';
 import { getMedicion } from '@/lib/gtm';
 import { listadoJsonLd, migasJsonLd, preguntasJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
-import { noEncontrada } from '@/lib/no-encontrada';
+import { irASlugReal, noEncontrada } from '@/lib/no-encontrada';
 import { sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { rutaDePagina } from '@/lib/urls';
@@ -31,16 +31,18 @@ import styles from './Plp.module.css';
 type SP = Record<string, string | string[] | undefined>;
 
 export async function metadatosDeCategoria(slug: string, pagina: number, sp: SP): Promise<Metadata> {
-  const filtros = await hermes.catalog.filters({ category_name: slug }).catch(() => null);
+  const [filtros, listado] = await Promise.all([
+    hermes.catalog.filters({ category_name: slug }).catch(() => null),
+    hermes.catalog.products({ category: slug, page_number: pagina }).catch(() => null),
+  ]);
   const claves = facetasDe(filtros).map((f) => f.key);
   const conFiltros = claves.some((k) => elegidos(sp, k).length > 0) || typeof sp.orden === 'string';
-  const listado = await hermes.catalog.products({ category: slug, page_number: pagina }).catch(() => null);
   const c = listado?.category;
   if (!listado || !c) return { title: slug };
   const titulo = c.meta_title || c.name || slug;
   return metadatos({
     // Con filtros u orden, la canónica es la categoría limpia; si no, cada página es la suya.
-    ruta: rutaDePagina(ROUTES.category(slug), conFiltros ? 1 : pagina),
+    ruta: rutaDePagina(ROUTES.category(c.slug || slug), conFiltros ? 1 : pagina),
     titulo: pagina > 1 ? `${titulo} - Página ${pagina}` : titulo,
     descripcion: c.meta_description || textoPlano(c.seo_text),
     imagen: listado.items[0]?.image_url,
@@ -59,20 +61,21 @@ export async function Plp({ slug, pagina, searchParams: sp, borrador }: { slug: 
     const [products, productsByCategory] = await Promise.all([productsForBlocks(todos), categoryProductsForBlocks(todos)]);
     return { franja, products, productsByCategory };
   });
+  const pedirListado = (claves: string[]) => hermes.catalog.products({ ...queryDeLaUrl(sp, claves), page_number: pagina, category: slug });
+  // Sin filtros en la URL, los dos a la vez; con alguno, hay que saber antes cuáles son filtros.
+  const directo = Object.keys(sp).every((k) => RESERVADOS.has(k)) ? pedirListado([]) : null;
+  directo?.catch(() => undefined);
   const filtros = await hermes.catalog.filters({ category_name: slug }).catch(() => null);
   const facetas = facetasDe(filtros);
-  const query = queryDeLaUrl(
-    sp,
-    facetas.map((f) => f.key),
-  );
 
   let listado;
   try {
-    listado = await hermes.catalog.products({ ...query, page_number: pagina, category: slug });
+    listado = await (directo ?? pedirListado(facetas.map((f) => f.key)));
   } catch (e) {
     if (esNoEncontrado(e)) return noEncontrada(base, sp);
     throw e;
   }
+  if (!borrador) await irASlugReal(slug, listado.category?.slug, (s) => rutaDePagina(ROUTES.category(s), pagina), sp);
   const total = paginas(listado.total, listado.items_per_page);
   if (pagina > total) notFound();
 

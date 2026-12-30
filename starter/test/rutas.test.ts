@@ -28,6 +28,8 @@ it('Go Personal reconoce la ficha y las categorías de esta tienda', () => {
 
 it('las landings siguen saliendo de la caché: no leen el pedido', () => {
   const [, landing] = codigo.find(([f]) => f === 'app/pages/[slug]/page.tsx')!;
-  expect(landing).toContain('generateStaticParams');
-  expect(landing).not.toMatch(/params, searchParams|headers\(\)|cookies\(\)/);
+  const sinComentarios = landing.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+  expect(sinComentarios).toContain('generateStaticParams = () => []');
+  expect(sinComentarios).toContain('revalidate = 60');
+  expect(sinComentarios).not.toMatch(/searchParams|headers\(|cookies\(|force-dynamic/);
 });
