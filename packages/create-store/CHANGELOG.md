@@ -9,11 +9,18 @@ Las tiendas nuevas (demo y skeleton) nacen con:
   dominio definitivo antes de salir:
   `hermes env set CANONICAL_HOST=https://www.mimarca.com.ar`.
 - **Una URL por página, en plural**: `/categorias/<slug>` y `/productos/<slug>`,
-  las que arma Hermes en mails, feeds y buscador. Las singulares, las mayúsculas,
-  la barra final y `?page=2` van con un 308 a la definitiva; las páginas del
-  listado son `/categorias/<slug>/pagina/2` (`middleware.ts`, `lib/urls.ts`).
+  las que arma Hermes en mails, feeds y buscador. Las singulares, la barra final
+  y `?page=2` van con un 308 a la definitiva; las páginas del listado son
+  `/categorias/<slug>/pagina/2` (`middleware.ts`, `lib/urls.ts`). Los slugs con
+  mayúsculas, acentos, ñ o espacios se piden como están; si en mayúsculas no
+  existe, prueba en minúsculas y redirige.
 - **Redirecciones** de la app «Redirecciones» de Hermes (301 y 410) para las URLs
   que ya no existen (`lib/redirecciones.ts`).
+- **Topes de tiempo**: ninguna página espera más de 6 segundos una lectura de la
+  API. Un corte da un error que no se guarda, nunca un «no existe»
+  (`lib/hermes.ts`).
+- **Landings** que se arman en la primera visita (una que falle no frena el
+  deploy) y, si se despublican con un destino, redirigen ahí.
 - **Fotos con medidas**: las de los bloques reservan su lugar y la página no
   salta cuando llegan (`lib/medidas.ts`).
 - **Categorías con bloques** arriba y abajo de los productos, texto, preguntas
