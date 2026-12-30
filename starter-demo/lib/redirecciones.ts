@@ -4,7 +4,7 @@
 //   - en el middleware, para las rutas que la tienda no tiene (/slug/p);
 //   - en la página, para un producto o una categoría que no existe más.
 // Sin `server-only`: lo usa el middleware (edge).
-import { pedirALaApi } from './api-directa';
+import { direccionRechazada, pedirALaApi } from './api-directa';
 import { rutaSegura } from './urls';
 
 export const TAG_REDIRECCIONES = 'redirects';
@@ -33,6 +33,7 @@ export async function pedirBajas(): Promise<string[]> {
 
 async function pedir(ruta: string, init: RequestInit, ip?: string | null): Promise<unknown> {
   const res = await pedirALaApi(`redirects/${ruta}`, init, { ip, timeoutMs: TIMEOUT_MS });
+  if (direccionRechazada(res, ruta)) return { redirect: null };
   if (!res.ok) throw new Error(`redirects/${ruta.split('?')[0]} → ${res.status}`);
   return res.json();
 }
@@ -93,3 +94,6 @@ export function conMedicion(location: string, search: string): string {
   const q = [propia, extra.toString()].filter(Boolean).join('&');
   return q ? `${ruta}?${q}` : ruta;
 }
+
+/** ¿Este parámetro es de medición, o lo suma solo otro sistema? No es un filtro ni cambia la página. */
+export const esDeMedicion = (clave: string) => MEDICION.test(clave) || DE_MAS.test(clave);

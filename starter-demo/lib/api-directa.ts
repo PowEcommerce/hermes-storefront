@@ -45,3 +45,30 @@ export async function pedirALaApi(ruta: string, init: RequestInit, { ip, timeout
 /** La IP de quien navega: la que pone Cloudflare o, en otro hosting, la de su proxy. */
 export const ipDeLaVisita = (h: Pick<Headers, 'get'>): string | null =>
   h.get('cf-connecting-ip') ?? h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+
+/** Lo que una dirección de verdad no lleva: comillas, `<`, `%`, caracteres de control, `../` o un punto adelante. */
+const RARA = /[^\p{L}\p{M}\p{N} _.,:+&=?/[\]-]|\.\.|\/\./u;
+
+const decodificar = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/**
+ * ¿La API no quiso ni mirar el pedido por la DIRECCIÓN que lleva (`/productos/<script>`,
+ * `/productos/%00`)? Ahí no hay nada: es un 404, no una falla de la tienda.
+ *
+ * Un 403 por el token o la tienda es otra cosa y tiene que verse: la API lo
+ * contesta en JSON, y el del firewall no. Y si el firewall rechaza una dirección
+ * común, está frenando a la tienda entera: también es una falla.
+ */
+export function direccionRechazada(res: Response, url: string): boolean {
+  if (res.status === 414) return true; // Demasiado larga.
+  if (res.status !== 400 && res.status !== 403) return false;
+  if (res.status === 403 && /json/i.test(res.headers.get('content-type') ?? '')) return false;
+  // Dos veces: `redirects/resolve` lleva la dirección, ya codificada, en un parámetro.
+  return RARA.test(decodificar(decodificar(url.replace(/^https?:\/\/[^/]+/, ''))));
+}
