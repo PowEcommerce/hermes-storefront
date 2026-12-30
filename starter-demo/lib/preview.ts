@@ -12,13 +12,23 @@
 //     publicada (sin error).
 //   - `t`: sólo para que el iframe recargue; no se usa.
 //
-// Esa ruta (y sólo esa) se deja embeber desde el admin: ver
+// Esa ruta y la de categorías (y sólo ésas) se dejan embeber desde el admin: ver
 // lib/security-headers.ts y next.config.ts. Sin imports de servidor: lo leen
 // next.config.ts, la página y los tests.
 import type { PbType } from '@hermesecommerce/storefront';
 
 /** La ruta que abre el admin en su iframe. */
 export const RUTA_DE_PREVIEW = '/home/preview';
+
+/**
+ * La del editor de categorías, con el borrador del diseño en
+ * `category_preview_token`. Va en singular: es la que abre el admin en todas
+ * las tiendas (lib/urls.ts no la redirige a /categorias).
+ */
+export const RUTA_DE_PREVIEW_DE_CATEGORIA = '/categoria/preview';
+
+/** Las que se dejan embeber desde el admin y no miden. */
+export const RUTAS_DE_PREVIEW = [RUTA_DE_PREVIEW, RUTA_DE_PREVIEW_DE_CATEGORIA] as const;
 
 /** Los orígenes del admin de Hermes: los únicos que pueden embeber la vista previa. */
 export const ORIGENES_DEL_EDITOR = ['https://hermes.pow.la', 'https://admin.pow.la'] as const;

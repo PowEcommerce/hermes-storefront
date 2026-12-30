@@ -31,6 +31,21 @@ describe('PuenteDelEditor', () => {
     expect(montar({ enIframe: true })).toContainEqual({ type: 'PREVIEW_READY', bloques: [] });
   });
 
+  it('en el borrador de una categoría, los bloques se nombran por su lugar en la lista', () => {
+    const mensajes: unknown[] = [];
+    let alMensaje: (e: unknown) => void = () => {};
+    const oyentes: Record<string, () => void> = {};
+    const caja = { dataset: { blockIndex: '2' }, style: {} as Record<string, string>, addEventListener: (t: string, f: () => void) => (oyentes[t] = f) };
+    vi.stubGlobal('CSS', { escape: String });
+    vi.stubGlobal('window', { parent: { postMessage: (x: unknown) => mensajes.push(x) }, addEventListener: (_: string, f: typeof alMensaje) => (alMensaje = f) });
+    vi.stubGlobal('document', { querySelectorAll: (q: string) => (q === '[data-block-index]' ? [caja] : []), querySelector: (q: string) => (q === '[data-block-index="2"]' ? caja : null) });
+    PuenteDelEditor({ bloques: [], porIndice: true });
+    oyentes.click();
+    expect(mensajes).toContainEqual({ type: 'BLOCK_CLICK', blockIndex: 2 });
+    alMensaje({ origin: 'https://hermes.pow.la', data: { type: 'HIGHLIGHT_BLOCK', blockIndex: 2 } });
+    expect(caja.style.outline).toContain('solid');
+  });
+
   it('abierta sola, no avisa ni escucha nada', () => {
     expect(montar({ enIframe: false })).toEqual([]);
   });

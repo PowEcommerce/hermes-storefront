@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { ORIGENES_DEL_EDITOR, RUTA_DE_PREVIEW, pbTypeDelPreview, tokenDeVersion, versionDeLaRespuesta } from '../lib/preview';
+import { ORIGENES_DEL_EDITOR, RUTA_DE_PREVIEW, RUTAS_DE_PREVIEW, pbTypeDelPreview, tokenDeVersion, versionDeLaRespuesta } from '../lib/preview';
 import { reglasDeHeaders, securityHeaders } from '../lib/security-headers';
 
 // El mismo compilador de rutas que usa `next build` para el routes-manifest
@@ -56,9 +56,9 @@ describe('versionDeLaRespuesta', () => {
   });
 });
 
-describe('headers: sólo /home/preview se deja embeber, y sólo desde el admin', () => {
+describe('headers: sólo las vistas previas del editor se dejan embeber, y sólo desde el admin', () => {
   it('el resto de la tienda sigue sin dejarse embeber', () => {
-    for (const ruta of ['/', '/home', '/producto/remera', `${RUTA_DE_PREVIEW}/otra`, '/home/previews', '/categoria/home']) {
+    for (const ruta of ['/', '/home', '/productos/remera', `${RUTA_DE_PREVIEW}/otra`, '/home/previews', '/categorias/home', '/categorias/preview', '/categoria', '/categoria/preview/otra']) {
       const h = headersDe(ruta);
       expect(h['X-Frame-Options'], ruta).toBe('SAMEORIGIN');
       expect(h['Content-Security-Policy-Report-Only'], ruta).toContain("frame-ancestors 'self';");
@@ -67,8 +67,8 @@ describe('headers: sólo /home/preview se deja embeber, y sólo desde el admin',
     }
   });
 
-  it('/home/preview: sin X-Frame-Options y frame-ancestors obligatorio con el admin', () => {
-    const h = headersDe(RUTA_DE_PREVIEW);
+  it.each(RUTAS_DE_PREVIEW)('%s: sin X-Frame-Options y frame-ancestors obligatorio con el admin', (ruta) => {
+    const h = headersDe(ruta);
     expect(h['X-Frame-Options']).toBeUndefined();
     expect(h['Content-Security-Policy']).toBe(`frame-ancestors 'self' ${ORIGENES_DEL_EDITOR.join(' ')}`);
     expect(h['Content-Security-Policy-Report-Only']).toContain(`frame-ancestors 'self' https://hermes.pow.la https://admin.pow.la;`);

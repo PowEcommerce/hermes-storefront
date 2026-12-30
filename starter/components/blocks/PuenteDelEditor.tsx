@@ -1,7 +1,7 @@
 'use client';
 
-// El puente entre la vista previa (`/home/preview`, en el iframe del editor de
-// inicio) y el admin de Hermes, por postMessage:
+// El puente entre una vista previa (`/home/preview` o `/categoria/preview`, en el
+// iframe del editor) y el admin de Hermes, por postMessage:
 //
 //   admin → tienda:  HIGHLIGHT_BLOCK { blockId } · CLEAR_HIGHLIGHT · SCROLL_TO_BLOCK { blockId }
 //   tienda → admin:  PREVIEW_READY { bloques } · BLOCK_HOVER { blockId } · BLOCK_LEAVE { blockId } ·
@@ -14,18 +14,21 @@
 // (`refrescaSinRecargar`, `inspectorApagable`, `verComo`) que la tienda no tenga.
 //
 // Cada bloque es un `[data-block-id]` (lo pone components/blocks/PageBlocks.tsx).
+// En el borrador de una categoría (`porIndice`) se nombran por su lugar en la
+// lista: `[data-block-index]` y `blockIndex` en lugar de `blockId`.
 // Sólo escucha mensajes del admin (ORIGENES_DEL_EDITOR) y sólo adentro de un
 // iframe. Lo que manda son ids y tipos de bloques: nada privado.
 import { useEffect } from 'react';
 import { ORIGENES_DEL_EDITOR } from '@/lib/preview';
 
-export function PuenteDelEditor({ bloques }: { bloques: readonly string[] }) {
+export function PuenteDelEditor({ bloques, porIndice = false }: { bloques: readonly string[]; porIndice?: boolean }) {
   useEffect(() => {
     if (window.parent === window) return;
     let resaltado: HTMLElement | null = null;
+    const [clave, marca] = porIndice ? (['blockIndex', 'data-block-index'] as const) : (['blockId', 'data-block-id'] as const);
     const bloque = (id: unknown) =>
       typeof id === 'number' || typeof id === 'string'
-        ? document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(String(id))}"]`)
+        ? document.querySelector<HTMLElement>(`[${marca}="${CSS.escape(String(id))}"]`)
         : null;
     const resaltar = (el: HTMLElement | null) => {
       if (resaltado) {
@@ -41,12 +44,12 @@ export function PuenteDelEditor({ bloques }: { bloques: readonly string[] }) {
 
     const alMensaje = (e: MessageEvent) => {
       if (!(ORIGENES_DEL_EDITOR as readonly string[]).includes(e.origin)) return;
-      const d = e.data as { type?: unknown; blockId?: unknown } | null;
+      const d = e.data as { type?: unknown; blockId?: unknown; blockIndex?: unknown } | null;
       if (!d || typeof d !== 'object') return;
-      if (d.type === 'HIGHLIGHT_BLOCK') resaltar(bloque(d.blockId));
+      if (d.type === 'HIGHLIGHT_BLOCK') resaltar(bloque(d[clave]));
       else if (d.type === 'CLEAR_HIGHLIGHT') resaltar(null);
       else if (d.type === 'SCROLL_TO_BLOCK') {
-        const el = bloque(d.blockId);
+        const el = bloque(d[clave]);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           resaltar(el);
@@ -55,14 +58,14 @@ export function PuenteDelEditor({ bloques }: { bloques: readonly string[] }) {
     };
     window.addEventListener('message', alMensaje);
 
-    const avisar = (type: string, blockId: number) => window.parent.postMessage({ type, blockId }, '*');
+    const avisar = (type: string, lugar: number) => window.parent.postMessage({ type, [clave]: lugar }, '*');
     const quitar: Array<() => void> = [];
-    document.querySelectorAll<HTMLElement>('[data-block-id]').forEach((el) => {
-      const blockId = Number(el.dataset.blockId);
-      if (!Number.isFinite(blockId)) return;
-      const entra = () => avisar('BLOCK_HOVER', blockId);
-      const sale = () => avisar('BLOCK_LEAVE', blockId);
-      const clic = () => avisar('BLOCK_CLICK', blockId);
+    document.querySelectorAll<HTMLElement>(`[${marca}]`).forEach((el) => {
+      const lugar = Number(el.dataset[clave]);
+      if (!Number.isFinite(lugar)) return;
+      const entra = () => avisar('BLOCK_HOVER', lugar);
+      const sale = () => avisar('BLOCK_LEAVE', lugar);
+      const clic = () => avisar('BLOCK_CLICK', lugar);
       el.addEventListener('mouseenter', entra);
       el.addEventListener('mouseleave', sale);
       el.addEventListener('click', clic);
@@ -78,7 +81,7 @@ export function PuenteDelEditor({ bloques }: { bloques: readonly string[] }) {
       quitar.forEach((q) => q());
       resaltar(null);
     };
-  }, []);
+  }, [porIndice]);
 
   // Después del efecto de arriba: cuando el editor conteste, ya se lo escucha.
   useEffect(() => {

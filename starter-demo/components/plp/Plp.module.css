@@ -16,6 +16,11 @@
   color: var(--ui-tinta-2);
 }
 
+/* Los bloques del diseño (lib/franja.ts). El aire de abajo de una página de bloques es para el footer: acá sigue la barra. */
+.bloquesDeArriba > * {
+  padding-bottom: 16px;
+}
+
 .listado {
   padding: 0 var(--ui-sangria) 96px;
 }
@@ -381,4 +386,22 @@
     padding: 16px 0 24px;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
   }
+}
+
+/* ---- Texto de la categoría y preguntas frecuentes ----------------------- */
+.texto {
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: 0 var(--ui-sangria) 64px;
+  font: var(--ui-t-cuerpo);
+}
+
+.pregunta {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ui-gris-700);
+}
+
+.preguntaTitulo {
+  font-weight: 500;
+  cursor: pointer;
 }
