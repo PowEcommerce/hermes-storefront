@@ -31,6 +31,7 @@ afterEach(() => vi.restoreAllMocks());
 
 it('con datos: los tres, y las direcciones con el slug real', async () => {
   expect(await enlaces(await indice(req))).toEqual(['/sitemap_categorias.xml', '/sitemap_productos.xml', '/sitemap_informacion.xml']);
+  expect(m.datos).toHaveBeenCalledTimes(1);
   expect(await enlaces(await productos(req))).toEqual(['/productos/JACKET-Azul', '/productos/pa%C3%B1uelo%20']);
   expect(await enlaces(await categorias(req))).toEqual(['/categorias/jeans']);
   expect(await enlaces(await informacion(req))).toEqual(['/', '/info/Envios', '/pages/oto%C3%B1o']);
