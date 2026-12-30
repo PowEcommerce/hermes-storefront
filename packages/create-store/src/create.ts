@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { carpetaLibre, copiarTemplate, existe } from './template';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 
 /** Templates: `demo` (diseño completo, lindo y vendible) y `skeleton` (mínimo, para arrancar de cero). */
 export const TEMPLATES = ['demo', 'skeleton'] as const;

@@ -1,5 +1,34 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.9.0
+
+Las tiendas nuevas (demo y skeleton) nacen con:
+
+- **SEO**: canonical, título, descripción y Open Graph por página
+  (`lib/seo.ts`), JSON-LD (`lib/jsonld.ts`), `robots.txt` y sitemaps. Cargá el
+  dominio definitivo antes de salir:
+  `hermes env set CANONICAL_HOST=https://www.mimarca.com.ar`.
+- **Una URL por página, en plural**: `/categorias/<slug>` y `/productos/<slug>`,
+  las que arma Hermes en mails, feeds y buscador. Las singulares, las mayúsculas,
+  la barra final y `?page=2` van con un 308 a la definitiva; las páginas del
+  listado son `/categorias/<slug>/pagina/2` (`middleware.ts`, `lib/urls.ts`).
+- **Redirecciones** de la app «Redirecciones» de Hermes (301 y 410) para las URLs
+  que ya no existen (`lib/redirecciones.ts`).
+- **Fotos con medidas**: las de los bloques reservan su lugar y la página no
+  salta cuando llegan (`lib/medidas.ts`).
+- **Categorías con bloques** arriba y abajo de los productos, texto, preguntas
+  frecuentes y la vista previa del editor (`/categoria/preview`).
+- **Links que arman el carrito** (`/carrito/armar?items=501:1`) y los de recuperar
+  un carrito o un pedido (`lib/carrito-por-link.ts`).
+- El bloque **«Shop the Look»**.
+- La descripción del producto se dibuja como HTML, sanitizada, y Go Personal
+  reconoce las rutas de la tienda.
+- Skeleton: las páginas del backoffice, en `/info/<path>`.
+
+Una tienda ya creada queda igual hasta que copies esos archivos. Si venís de
+`/producto` y `/categoria`, renombrá las carpetas de `app/` y cambiá `ROUTES` en
+`lib/links.ts` junto con el `middleware.ts`.
+
 ## 0.8.0
 
 - Templates (demo y skeleton): la tienda dibuja **«Armá tu bloque»**
