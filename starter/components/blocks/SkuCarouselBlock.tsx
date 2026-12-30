@@ -74,7 +74,6 @@ export function SkuCarouselBlock({
         <div className="grid gap-4 md:grid-cols-3">
           <BlockLink href={b.href} className="block overflow-hidden rounded-brand">
             <BlockImage
-              block={b}
               image={b.image}
               mobileImage={b.mobile_image}
               alt={titulo ?? b.name ?? ''}

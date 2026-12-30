@@ -9,11 +9,11 @@ export function BannerBlock({ block: b, priority }: BlockProps<'PageBlock::Banne
     <figure className={`${styles.banner} ${mitad ? styles.bannerMitad : ''}`}>
       <BlockLink href={b.href} className={styles.bannerLink} label={titulo ?? undefined}>
         <BlockImage
-          block={b}
           image={b.image}
           mobileImage={b.mobile_image}
           alt={titulo ?? b.name ?? ''}
           priority={priority}
+          altoFijo={mitad}
           className={styles.bannerImagen}
         />
       </BlockLink>
