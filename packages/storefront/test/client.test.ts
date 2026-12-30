@@ -166,6 +166,21 @@ describe('carrito', () => {
     ]);
     expect(llamadas[1].body).toEqual({ quantity: 3 });
   });
+
+  it('productos para regalar: se piden con el carrito y se agregan con gift_product', async () => {
+    const { fetch, llamadas } = fetchFalso(() => ({ body: { title: '', products: [] } }));
+    const pow = createStorefrontClient({ publicToken: PST, fetch });
+    const { products } = await pow.cart.giftProducts('crt_1');
+    expect(products).toEqual([]);
+    await pow.cart.addLine('crt_1', { variant_id: 1, gift_product: true });
+    expect(
+      llamadas.map((l) => [l.method, l.url, l.headers['x-cart-token']]),
+    ).toEqual([
+      ['GET', 'https://api.pow.la/api/v2/cart/gift_products', 'crt_1'],
+      ['POST', 'https://api.pow.la/api/v2/cart/add', 'crt_1'],
+    ]);
+    expect(llamadas[1].body).toEqual({ variant_id: 1, gift_product: true });
+  });
 });
 
 describe('cuenta', () => {
