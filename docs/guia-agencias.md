@@ -1362,11 +1362,11 @@ Lo que tiene que hacer la tienda (el starter ya lo trae, ver
 
 | Momento | Atajo |
 |---|---|
-| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname))` |
+| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname, ROUTES))`, con las rutas de tu tienda: sin ellas, una ruta que no sea la de los templates sale como `unknown` |
 | Vista de producto (PDP) | `trackGoPersonalProductView(producto.id)` |
 | Agregar al carrito | `trackGoPersonalAddToCart({ productId, quantity, price })` (precio unitario en pesos) |
 | Cambiar cantidad / quitar | `trackGoPersonalQuantityChange({ productId, from, to, price })` |
-| Abrir el carrito | `trackGoPersonalCart(goPersonalCartLines(cart.items))` |
+| Abrir el carrito | `trackGoPersonalCart(goPersonalCartLines(cart.items))`; al cambiar una línea con el carrito abierto, con `{ page: false }` |
 | Compra (vuelta del checkout, con la orden confirmada) | `trackGoPersonalPurchase({ transactionId: order_id })` |
 | Login / registro / logout | `goPersonalLogin({ customerId, email })` / `goPersonalLogout()`; si pasa en una Server Action, la cookie de `goPersonalIdentityCookie` + `consumeGoPersonalIdentity()` |
 

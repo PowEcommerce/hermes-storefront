@@ -7,8 +7,8 @@
 // carrito mandan su propio contexto con <GoPersonalProducto> y
 // <GoPersonalCarrito>. La intención de salida la maneja el SDK solo (pop-ups
 // configurados en Go Personal). Sin la app, los track* no mandan nada.
-import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { Suspense, useEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   consumeGoPersonalIdentity,
   goPersonalContextFor,
@@ -24,16 +24,27 @@ import { ROUTES } from '@/lib/links';
 const RUTAS = { product: ROUTES.product(''), category: ROUTES.category('') };
 
 export function GoPersonal({ clientId }: { clientId: string }) {
-  const pathname = usePathname();
-
   useEffect(() => {
     loadGoPersonal(clientId);
   }, [clientId]);
 
+  // El Suspense es por useSearchParams: sin él, las páginas estáticas no compilan.
+  return (
+    <Suspense fallback={null}>
+      <GoPersonalPagina />
+    </Suspense>
+  );
+}
+
+/** Una llamada por vista. Otra búsqueda es otra vista: ahí sólo cambia `?q=`. */
+export function GoPersonalPagina() {
+  const pathname = usePathname();
+  const busqueda = useSearchParams().get('q');
+
   useEffect(() => {
     consumeGoPersonalIdentity();
     goPersonalPage(goPersonalContextFor(pathname, RUTAS));
-  }, [pathname]);
+  }, [pathname, busqueda]);
 
   return null;
 }
@@ -48,10 +59,13 @@ export function GoPersonalProducto({ productId }: { productId: number | string }
 
 /** En el carrito: el contenido de la página `cart` y el estado del carrito (vacío = clean-cart). */
 export function GoPersonalCarrito({ lineas }: { lineas: GoPersonalCartLine[] }) {
-  // Se re-manda cuando cambian las líneas (la página se re-renderiza después de cada cambio).
+  // El estado se re-manda cuando cambian las líneas (la página se re-renderiza
+  // después de cada cambio); el contenido se pide una vez, al abrir el carrito.
   const clave = JSON.stringify(lineas);
+  const pedido = useRef(false);
   useEffect(() => {
-    trackGoPersonalCart(JSON.parse(clave) as GoPersonalCartLine[]);
+    trackGoPersonalCart(JSON.parse(clave) as GoPersonalCartLine[], { page: !pedido.current });
+    pedido.current = true;
   }, [clave]);
   return null;
 }

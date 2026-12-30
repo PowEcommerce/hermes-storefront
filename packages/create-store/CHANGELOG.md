@@ -35,6 +35,9 @@ Las tiendas nuevas (demo y skeleton) nacen con:
 Una tienda ya creada queda igual hasta que copies esos archivos. Si venís de
 `/producto` y `/categoria`, renombrá las carpetas de `app/` y cambiá `ROUTES` en
 `lib/links.ts` junto con el `middleware.ts`.
+- **Go Personal: un pedido de contenido por vista**, también al buscar otra cosa
+  desde los resultados; el carrito pide el suyo al abrirse y después sólo
+  actualiza el estado (`components/GoPersonal.tsx`).
 
 ## 0.8.0
 

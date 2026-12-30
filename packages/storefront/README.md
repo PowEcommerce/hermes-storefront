@@ -177,8 +177,8 @@ import { loadGoPersonal, goPersonalPage, goPersonalContextFor, consumeGoPersonal
 useEffect(() => loadGoPersonal(clientId), [clientId]);
 useEffect(() => {
   consumeGoPersonalIdentity();
-  goPersonalPage(goPersonalContextFor(pathname));
-}, [pathname]);
+  goPersonalPage(goPersonalContextFor(pathname, ROUTES)); // ROUTES: las funciones con las que armás los links
+}, [pathname, q]); // q = useSearchParams().get('q'): otra búsqueda es otra vista
 
 // app/gp-firebase.js/route.ts — el service worker de push en la raíz del dominio
 import { createGoPersonalServiceWorkerRoute } from '@hermesecommerce/storefront/next';
@@ -189,14 +189,29 @@ export const GET = createGoPersonalServiceWorkerRoute({ client: hermes }); // 40
 | Export | Llamada a Go Personal (`window.gsSDK`) |
 |---|---|
 | `loadGoPersonal(clientId)` | `<script async src="https://sdk.gopersonal.ai/gs-sdk.js">` + `new GSSDK.default(clientId, { provider: 'Custom', singlePage: true })` |
-| `goPersonalPage(goPersonalContextFor(pathname))` | `getContentByContext('home' \| 'category' \| 'search' \| 'checkout' \| 'unknown', …)` |
+| `goPersonalPage(goPersonalContextFor(pathname, ROUTES))` | `getContentByContext('home' \| 'category' \| 'search' \| 'checkout' \| 'unknown', …)` |
 | `trackGoPersonalProductView(productId)` | `getContentByContext('product_detail', { product_id })` + `addInteraction({ event: 'view', item })` |
 | `trackGoPersonalAddToCart({ productId, quantity, price })` | `addInteraction({ event: 'cart', item, quantity, price })` |
 | `trackGoPersonalRemoveFromCart(…)` / `trackGoPersonalQuantityChange({ productId, from, to, price })` | `remove-cart` (o `cart`) con la diferencia |
-| `trackGoPersonalCart(goPersonalCartLines(cart.items))` | `getContentByContext('cart', { cart_items })` + `updateState({ cart })`, o `clean-cart` si está vacío |
+| `trackGoPersonalCart(goPersonalCartLines(cart.items))` | `getContentByContext('cart', { cart_items })` + `updateState({ cart })`, o `clean-cart` si está vacío. Con `{ page: false }`, sólo el estado |
 | `trackGoPersonalPurchase({ transactionId })` | `addInteractionState('cart', { transactionId })` (idempotente por orden) |
 | `goPersonalLogin({ customerId, email })` / `goPersonalLogout()` | `login(id, { email, param_updateCartFromCustomer: true })` / `logout()` |
 | `goPersonalIdentityCookie(…)` + `consumeGoPersonalIdentity()` | Login/logout hechos en una Server Action: cookie corta que aplica la próxima página |
+
+**Una llamada de contenido por vista.** Cada `getContentByContext` borra lo que
+mostró el anterior, así que:
+
+- Pasale tus rutas a `goPersonalContextFor`: `{ product, category, search, cart,
+  checkout }`. `product` y `category` son la función que arma el link
+  (``(slug) => `/${slug}/p` ``) o el prefijo (`'/productos/'`). Sin rutas reconoce
+  las de los templates: `/productos/` y `/categorias/`, y también en singular.
+- En la ficha y en el carrito devuelve `null`: ahí la llamada la hacen
+  `trackGoPersonalProductView` y `trackGoPersonalCart`.
+- Si la dirección no dice qué página es (productos y categorías en la raíz),
+  que lo diga la página: `goPersonalPage({ pageType: 'category', category: slug })`.
+  `unknown` espera un momento y no sale si la página dijo cuál es.
+- Al cambiar una línea con el carrito abierto: `trackGoPersonalCart(lineas, { page: false })`.
+- Si se navega antes de que cargue el SDK, sale sólo el contenido de la última página.
 
 `item` es el id del producto de Hermes (el mismo `id` del catálogo que lee Go
 Personal) y `price`, el precio unitario en pesos. Lo que se llama antes de que
