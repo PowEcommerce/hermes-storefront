@@ -1,7 +1,8 @@
 // Las páginas de la tienda (/productos/x, /categorias/x…) que la marca dio de
 // baja (410) y ya no existen. Next no puede contestar 410 desde una página, así
-// que lo hace el middleware con esta lista: se pide a lo sumo una vez cada 5
-// minutos, no en cada visita. Una que hoy existe no viene en la lista.
+// que lo hace el middleware con esta lista, sin pedirla en cada visita: queda 5
+// minutos en el borde y otros 5 en la memoria del servidor. Una baja nueva tarda
+// en verse, entonces, hasta unos 10. Una que hoy existe no viene en la lista.
 import { conCacheDelBorde, pedirBajas, TTL_SEGUNDOS } from './redirecciones';
 
 const DE_LA_TIENDA = /^\/(productos|categorias|pages|info)\/[^/]+$/;

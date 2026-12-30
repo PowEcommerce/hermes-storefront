@@ -195,8 +195,9 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
   contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
-  nada, salvo la lista de las dadas de baja (410), una vez cada 5 minutos
-  ([`lib/bajas.ts`](./lib/bajas.ts)). **Si agregás una página en `app/`, sumala a `PROPIAS`** en
+  nada, salvo la lista de las dadas de baja (410), guardada
+  ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
+  minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).
 - **Las rutas van en plural** porque así las arma Hermes en los mails, los feeds
   de productos, los avisos de stock, el buscador y las redirecciones: con otras,
