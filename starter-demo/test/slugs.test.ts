@@ -78,7 +78,11 @@ beforeEach(() => {
   Object.assign(m, { existen: [], pedidos: [], caida: false });
   resolve.mockReset().mockReturnValue(null);
   vi.stubEnv('CANONICAL_HOST', 'https://www.marca.com');
-  vi.stubGlobal('fetch', async (u: string) => Response.json({ redirect: resolve(new URL(u).searchParams.get('url')!) }));
+  vi.stubGlobal('fetch', async (u: string, init: RequestInit) => {
+    // El tag que purga Hermes cuando la marca carga una redirección.
+    expect(init).toMatchObject({ next: { tags: ['redirects'], revalidate: 3600 } });
+    return Response.json({ redirect: resolve(new URL(u).searchParams.get('url')!) });
+  });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
