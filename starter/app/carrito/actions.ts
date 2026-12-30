@@ -10,7 +10,7 @@ import { hermes } from '@/lib/hermes';
 import { borrarCarrito, guardarCarrito, leerCarrito } from '@/lib/cookies';
 import type { Aviso } from '@/lib/aviso-de-carrito';
 import { RECUPERO_COOKIE, armarCarrito, leerRecupero, recuperarCarrito, type ResultadoDelLink } from '@/lib/carrito-por-link';
-import { detalleDeError, mensajeDeError } from '@/lib/errors';
+import { detalleDeError, esNoEncontrado, mensajeDeError } from '@/lib/errors';
 
 export interface ResultadoCarrito {
   ok: boolean;
@@ -21,15 +21,33 @@ export interface ResultadoCarrito {
   cantidad?: number;
 }
 
+type Linea = Parameters<typeof hermes.cart.addLine>[1];
+
 /** Agregar una variante. El primer add crea el carrito y nos da el crt_. */
 export async function agregarAlCarrito(variantId: number, quantity = 1): Promise<ResultadoCarrito> {
+  return agregar(variantId, quantity);
+}
+
+/**
+ * Agregar desde el bloque «Productos para regalar»: con `gift_product` la API le
+ * pone su tope de cantidad. Si falla, el carrito se vuelve a leer igual: pudo
+ * haber entrado (se cortó la respuesta) o ya estar (se agregó en otra pestaña).
+ */
+export async function agregarParaRegalar(variantId: number, quantity = 1): Promise<ResultadoCarrito> {
+  const r = await agregar(variantId, quantity, { gift_product: true });
+  if (!r.ok) revalidatePath('/carrito');
+  return r;
+}
+
+async function agregar(variantId: number, quantity: number, extra: { gift_product?: true } = {}): Promise<ResultadoCarrito> {
   if (!Number.isInteger(variantId) || variantId <= 0) return { ok: false, message: 'Elegí una variante.' };
   const qty = Math.min(Math.max(1, Math.trunc(quantity) || 1), 99);
   try {
     const { data, cartToken } = await hermes.cart.addLine(await leerCarrito(), {
       variant_id: variantId,
       quantity: qty,
-    });
+      ...extra, // `gift_product` puede no estar en los tipos del SDK instalado.
+    } as Linea);
     if (cartToken) await guardarCarrito(cartToken);
     revalidatePath('/carrito');
     const evento = gtmAddToCartFrom(data);
@@ -56,6 +74,8 @@ export async function cambiarCantidad(lineId: number, quantity: number): Promise
     return { ok: true, message: '', cantidad };
   } catch (e) {
     console.error('[hermes] carrito:', detalleDeError(e));
+    // Ya no está (se sacó en otra pestaña): el carrito a la vista es viejo.
+    if (esNoEncontrado(e)) revalidatePath('/carrito');
     return { ok: false, message: mensajeDeError(e, 'No pudimos actualizar el carrito.') };
   }
 }

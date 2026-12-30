@@ -7,11 +7,13 @@ import { hermes } from '@/lib/hermes';
 import { leerCarrito } from '@/lib/cookies';
 import { getMedicion } from '@/lib/gtm';
 import { mensajeDeError, mensajeDeErrorDeUrl } from '@/lib/errors';
+import type { CarritoParaRegalar } from '@/lib/para-regalar';
 import { formatearCentavos, normalizarMonto } from '@/lib/precios';
 import { CartLine } from '@/components/CartLine';
 import { GoPersonalCarrito } from '@/components/GoPersonal';
 import { AvisoDelLink } from '@/components/CarritoPorLink';
 import { CouponForm } from '@/components/CouponForm';
+import { ProductosParaRegalar } from '@/components/para-regalar/ProductosParaRegalar';
 import { FormDeCompra, MedirVista } from '@/components/Medir';
 import { SubmitButton } from '@/components/SubmitButton';
 
@@ -49,6 +51,8 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
     );
 
   const medir = await getMedicion();
+  // Sólo viene con la app «Productos para regalar» prendida: sin ella no se pide nada.
+  const baseParaRegalar = (cart as CarritoParaRegalar).gift_products_base_cents;
   return (
     <div className="ui-pagina grid gap-10 md:grid-cols-[1fr_380px]">
       <section>
@@ -66,6 +70,7 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
             <CartLine key={l.id} line={l} />
           ))}
         </ul>
+        {typeof baseParaRegalar === 'number' && <ProductosParaRegalar lineas={cart.items} baseCents={baseParaRegalar} />}
       </section>
 
       <aside className="h-fit space-y-4 bg-muted p-6 md:sticky md:top-[104px]">

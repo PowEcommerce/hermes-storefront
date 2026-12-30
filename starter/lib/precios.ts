@@ -125,21 +125,30 @@ export interface LineaConPrecio {
   has_special_price: boolean;
   regular_price: string | null;
   ga4_item?: { price?: number } | null;
+  /** «Productos para regalar»: una unidad de la línea sale a este precio. */
+  gift_promo_price_cents?: number | null;
 }
+
+/** Lo que se lee en lugar de «$ 0» en un producto para regalar. */
+export const GRATIS = 'Gratis';
 
 /**
  * Total de la línea y su tachado. El total sale del precio unitario numérico
  * (`ga4_item.price`, sin el cupón prorrateado, igual que `price`) × cantidad;
  * `regular_price` es el precio de lista UNITARIO, así que el tachado también
  * se multiplica por la cantidad para que sea comparable con el total.
+ *
+ * Con una unidad a precio promocional no todas valen lo mismo y `ga4_item.price`
+ * es el promedio redondeado: ahí el total es el de la API (`price`).
  */
 export function preciosDeLinea(l: LineaConPrecio): { total: string; tachado: string | null } {
-  const unitario = typeof l.ga4_item?.price === 'number' ? l.ga4_item.price : null;
+  const conPromo = l.gift_promo_price_cents != null;
+  const unitario = !conPromo && typeof l.ga4_item?.price === 'number' ? l.ga4_item.price : null;
   const total = unitario !== null ? unitario * l.quantity : aPesos(l.price);
   const listaUnitario = l.has_special_price ? aPesos(l.regular_price) : null;
   const tachado = listaUnitario !== null ? listaUnitario * l.quantity : null;
   return {
-    total: total !== null ? formatearPrecio(total) : l.price,
+    total: l.gift_promo_price_cents === 0 && total === 0 ? GRATIS : total !== null ? formatearPrecio(total) : l.price,
     tachado: tachado !== null && (total === null || tachado > total) ? formatearPrecio(tachado) : null,
   };
 }

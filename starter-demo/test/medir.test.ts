@@ -19,6 +19,7 @@ const hooks = vi.hoisted(() => {
       return [h.celdas[i], (x: unknown) => void (h.celdas[i] = x)];
     },
     useEffect: (f: () => void) => void h.efectos.push(f),
+    useId: () => 'id',
     useTransition: () => [false, (f: () => unknown) => void (h.tarea = Promise.resolve(f()))],
   };
   return { h, propios };
@@ -38,6 +39,9 @@ vi.mock('../lib/hermes', () => ({ hermes: api }));
 
 import { AddToCart } from '../components/AddToCart';
 import { CartLine } from '../components/CartLine';
+import { BloqueParaRegalar, ProductosParaRegalar } from '../components/para-regalar/ProductosParaRegalar';
+import { DetalleParaRegalar } from '../components/para-regalar/DetalleParaRegalar';
+import { Accion } from '../components/para-regalar/piezas';
 import { FormDeCompra, MedirListado, MedirTermino, MedirVista } from '../components/Medir';
 import { MedirCompra } from '../app/checkout/vuelta/MedirCompra';
 import { cambiarCantidad } from '../app/carrito/actions';
@@ -275,6 +279,87 @@ describe('agregar y sacar del carrito', () => {
       api.cart.updateLine.mockResolvedValue(respuesta);
       expect(await cambiarCantidad(5, 2)).toEqual({ ok: true, message: '', cantidad: 2 });
     }
+  });
+});
+
+describe('el bloque «Productos para regalar»', () => {
+  const caja = {
+    variant_id: 11, item_id: 1, title: 'Caja', tagline: '', images: [], description: '', price_cents: 100000, price_without_tax_cents: null,
+    stock: 5, quantity: 'one', show_in_cart: true, min_cents: null, promo_price_cents: null,
+  };
+  const bolsa = { ...caja, variant_id: 12, item_id: 2, title: 'Bolsa' };
+  const compra = { id: 1, variant_id: 99, item_id: 9, quantity: 1, ga4_item: ga4() };
+  const suya = { id: 7, variant_id: 11, item_id: 1, quantity: 1, ga4_item: ga4({ quantity: 1 }) };
+  const bloque = (lineas: unknown[], products: unknown[] = [caja, bolsa]) =>
+    dibujar(BloqueParaRegalar as (p: unknown) => unknown, { datos: { title: 'Para regalar', products }, lineas, baseCents: 0 });
+  /** Toca el botón de verdad del primer producto. */
+  const tocar = async (nodos: Nodo[]) => {
+    const { props } = nodos.find((n) => n.type === Accion)!;
+    const celdas = hooks.h.celdas;
+    desmontar();
+    const boton = dibujar(Accion as (p: unknown) => unknown, props).find((n) => n.type === 'button')!;
+    hooks.h.celdas = celdas;
+    boton.props!.onClick();
+    await hooks.h.tarea;
+  };
+  const alertas = (nodos: Nodo[]) => nodos.filter((n) => n.props?.role === 'alert').map((n) => n.props!.children);
+  const verDetalle = (nodos: Nodo[]) => nodos.find((n) => n.props?.['aria-haspopup'] === 'dialog')!.props!.onClick();
+
+  it('agregar y quitar: un pedido y un evento cada uno, aunque se vuelva a dibujar', async () => {
+    api.cart.addLine.mockResolvedValue({ data: { quantity_added: 1, ga4_item: ga4({ quantity: 1 }), event_id_add_to_cart: 'ev' }, cartToken: null });
+    await tocar(bloque([compra]));
+    bloque([compra, suya]);
+    expect(api.cart.addLine.mock.calls).toEqual([['crt_x', { variant_id: 11, quantity: 1, gift_product: true }]]);
+    expect(eventos()).toEqual(['add_to_cart']);
+
+    api.cart.removeLine.mockResolvedValue({});
+    // El ítem gratis de una promoción, de la misma variante, no se toca.
+    await tocar(bloque([compra, { ...suya, id: -3, promotion_gift: true }, suya]));
+    bloque([compra]);
+    expect(api.cart.removeLine.mock.calls).toEqual([['crt_x', 7]]);
+    expect(eventos()).toEqual(['add_to_cart', 'remove_from_cart']);
+    expect(capa().filter((e) => e.event).map((e) => e.ecommerce.items[0].quantity)).toEqual([1, 1]);
+  });
+
+  it('si no se pudo, lo dice y no mide', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.cart.addLine.mockRejectedValue(new Error('API caída'));
+    await tocar(bloque([compra]));
+    expect(alertas(bloque([compra]))).toEqual(['No pudimos agregarlo al carrito.', '']);
+    expect(capa()).toEqual([]);
+  });
+
+  it('si al quitarlo deja de ofrecerse: se cierra su detalle, los errores se ven y el foco va al título', async () => {
+    api.cart.removeLine.mockResolvedValue({});
+    const agotada = { ...caja, stock: 0 };
+    const antes = bloque([compra, suya], [agotada, bolsa]);
+    const foco = vi.fn();
+    antes.find((n) => n.type === 'h2')!.props!.ref.current = { focus: foco };
+    verDetalle(antes);
+    const conDetalle = bloque([compra, suya], [agotada, bolsa]);
+    expect(conDetalle.some((n) => n.type === DetalleParaRegalar)).toBe(true);
+    expect(alertas(conDetalle)).toEqual([false, false]); // se leen en la ventana
+    await tocar(conDetalle);
+    expect(foco).not.toHaveBeenCalled();
+    const despues = bloque([compra], [agotada, bolsa]);
+    expect(foco).toHaveBeenCalledTimes(1);
+    expect(despues.some((n) => n.type === DetalleParaRegalar)).toBe(false);
+    expect(alertas(despues)).toEqual(['']);
+    // Si vuelve a estar en el carrito, la ventana no se abre sola.
+    expect(bloque([compra, suya], [agotada, bolsa]).some((n) => n.type === DetalleParaRegalar)).toBe(false);
+  });
+
+  it('la página lo monta, y así lo pide, sólo si el carrito trae la clave de la app', async () => {
+    api.config.get.mockResolvedValue({ checkout: { config: { gtm: null } } });
+    const carrito = { currency: 'ARS', has_entries: true, total_cents: 1, subtotal_cents: 1, discount_cents: 0, items: [{ ...compra, stock: 9, properties: [] }] };
+    const montado = async (extra: object) => {
+      api.cart.get.mockResolvedValue({ ...carrito, ...extra });
+      const arbol = await (CarritoPage as (p: object) => Promise<unknown>)({ params: Promise.resolve({}), searchParams: Promise.resolve({}) });
+      return elementos(arbol).find((n) => n.type === ProductosParaRegalar)?.props;
+    };
+    expect(await montado({})).toBeUndefined();
+    expect(await montado({ gift_products_base_cents: null })).toBeUndefined();
+    expect(await montado({ gift_products_base_cents: 0 })).toMatchObject({ baseCents: 0 });
   });
 });
 

@@ -2,32 +2,27 @@
 
 import { useState, useTransition } from 'react';
 import type { CartLine as Linea } from '@hermesecommerce/storefront';
-import { goPersonalCartLines, trackGoPersonalQuantityChange } from '@hermesecommerce/storefront/gopersonal';
-import { gtmRemoveFromCartFrom, trackGtm } from '@hermesecommerce/storefront/gtm';
 import { cambiarCantidad } from '@/app/carrito/actions';
-import { preciosDeLinea } from '@/lib/precios';
+import { medirCambioDeLinea } from '@/lib/medir-carrito';
+import { textoDelTope, type LineaParaRegalar } from '@/lib/para-regalar';
+import { formatearCentavos, preciosDeLinea } from '@/lib/precios';
 import { CART_EVENT } from './CartBadge';
 
 /** Una línea del carrito con +/− y quitar (Server Actions; la página se re-renderiza sola). */
-export function CartLine({ line }: { line: Linea }) {
+export function CartLine({ line }: { line: Linea & LineaParaRegalar }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const precios = preciosDeLinea(line);
+  // «Productos para regalar»: la línea puede tener su tope y una unidad a precio promocional.
+  const tope = line.gift_max_quantity ?? null;
+  const enElTope = tope !== null && line.quantity >= tope;
+  const promo = line.gift_promo_price_cents ?? null;
 
   const cambiar = (qty: number) =>
     start(async () => {
       const r = await cambiarCantidad(line.id, qty);
       setError(r.ok ? '' : r.message);
-      // Go Personal: `cart` si subió, `remove-cart` si bajó (con la app apagada no manda nada).
-      if (r.ok)
-        trackGoPersonalQuantityChange({
-          productId: line.item_id,
-          from: line.quantity,
-          to: qty,
-          price: goPersonalCartLines([line])[0]?.price ?? null,
-        });
-      // `remove_from_cart` con las unidades que se sacaron de verdad; subir la cantidad no es un evento.
-      if (r.ok) trackGtm(gtmRemoveFromCartFrom(line, line.quantity - (r.cantidad ?? qty)));
+      if (r.ok) medirCambioDeLinea(line, qty, r.cantidad);
       window.dispatchEvent(new Event(CART_EVENT));
     });
 
@@ -53,7 +48,7 @@ export function CartLine({ line }: { line: Linea }) {
               type="button"
               aria-label="Sumar uno"
               className="h-8 w-8 disabled:opacity-30"
-              disabled={pending || line.quantity >= line.stock}
+              disabled={pending || line.quantity >= line.stock || enElTope}
               onClick={() => cambiar(line.quantity + 1)}
             >
               +
@@ -63,11 +58,15 @@ export function CartLine({ line }: { line: Linea }) {
             Quitar
           </button>
         </div>
+        {enElTope && <p className="text-xs text-muted-fg">{textoDelTope(tope)}</p>}
         {error && <p className="text-danger">{error}</p>}
       </div>
       <div className="text-right text-sm">
         <p className="font-medium">{precios.total}</p>
         {precios.tachado && <p className="text-muted-fg line-through">{precios.tachado}</p>}
+        {promo !== null && line.quantity > 1 && (
+          <p className="text-xs text-muted-fg">{promo === 0 ? 'Una unidad gratis' : `Una unidad a ${formatearCentavos(promo)}`}</p>
+        )}
       </div>
     </li>
   );
