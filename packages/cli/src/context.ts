@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { comandoParaAbrir } from './browser';
 
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
 /**
  * User-Agent de los pedidos a la API que no pasan por ApiClient (que manda
  * `clientName`). El WAF de la API da 403 a los pedidos sin User-Agent; el

@@ -1,5 +1,14 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.10.0
+
+- Las tiendas nuevas nacen con **caché en el hosting**: las páginas estáticas se
+  sirven sin rearmarlas y se purgan solas cuando la marca cambia algo; de la
+  ficha, el listado y `/info` se guarda una copia por URL durante un minuto.
+  Para sumarla a una tienda ya creada: `@hermesecommerce/storefront` 0.8, el
+  `open-next.config.ts` y los headers de `RUTAS_IGUALES_PARA_TODOS`
+  (`lib/security-headers.ts`) del template.
+
 ## 0.9.0
 
 Las tiendas nuevas (demo y skeleton) nacen con:

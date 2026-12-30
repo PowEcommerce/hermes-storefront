@@ -579,6 +579,37 @@ const { webhook_subscription } = await pow.webhooks.create({
   cachea `fetch` por defecto).
 - `onTags` en `createRevalidateRoute` para purgar además tu CDN.
 
+### Caché en el hosting de Hermes: `@hermesecommerce/storefront/opennext`
+
+```ts
+// open-next.config.ts
+import { defineCloudflareConfig } from '@opennextjs/cloudflare';
+import { hermesCache } from '@hermesecommerce/storefront/opennext';
+export default defineCloudflareConfig(hermesCache());
+```
+
+Con `hermes deploy` no hay que crear ni configurar nada: el hosting pone el
+binding `HERMES_CACHE`. Fuera del hosting (`hermes preview`, otro proveedor) no
+guarda nada y la tienda anda igual.
+
+- **Páginas estáticas** (ISR): se guardan por deploy. Una versión nueva, un
+  rollback y cada preview arrancan de cero.
+- **Purga**: `soft` sirve la copia anterior y la rearma por detrás, sin esperar
+  una visita; `hard` la vence. Llega a todas las copias en unos 10 segundos.
+- **Con la API caída** se sigue sirviendo la última copia buena: una página
+  armada con un error de red, un 429 o un 5xx no la reemplaza.
+- **Páginas dinámicas iguales para todos** (las que leen `searchParams` pero no
+  cookies): pedile al hosting una copia por URL con estos headers en
+  `next.config.ts`. Nunca se guarda una respuesta con `Set-Cookie`, `private`,
+  `no-store` o con error, ni `/carrito`, `/cuenta`, `/checkout` o `/api`.
+
+  ```
+  Hermes-CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=600
+  Hermes-Cache-Tag: settings, header, footer
+  ```
+
+  `x-hermes-cache: HIT | STALE | MISS` dice cómo salió.
+
 ### Otros frameworks
 
 ```ts

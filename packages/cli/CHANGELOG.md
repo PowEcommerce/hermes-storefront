@@ -1,5 +1,11 @@
 # Changelog de @hermesecommerce/cli
 
+## 0.3.3
+
+- El `open-next.config.ts` que crea `hermes deploy` usa `hermesCache()` si el
+  proyecto tiene `@hermesecommerce/storefront` 0.8 o más: las páginas y los
+  datos quedan guardados en el hosting. Uno que ya existe no se toca.
+
 ## 0.3.2
 
 - `hermes deploy --preview` dice cuándo vence la preview: «Vence el 02/12
