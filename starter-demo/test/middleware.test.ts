@@ -138,8 +138,8 @@ describe('middleware', () => {
   it('una dirección que el firewall de la API no acepta es un 404; un bloqueo a la tienda, no', async () => {
     const html = { 'content-type': 'text/html' };
     responder(() => new Response('<html>403</html>', { status: 403, headers: html }));
-    for (const u of ['/..%2f..%2fetc/passwd', '/.env', '/buscar-%3Cscript%3E', "/x?id=1'--"]) expect((await pedir(u)).headers.get('x-middleware-next'), u).toBe('1');
-    for (const u of ['/remera/p', '/vieja.html?map=c,b']) expect((await pedir(u)).status, u).toBe(503);
+    for (const u of ['/..%2f..%2fetc/passwd', '/.env', '/buscar-%3Cscript%3E']) expect((await pedir(u)).headers.get('x-middleware-next'), u).toBe('1');
+    for (const u of ['/remera/p', '/vieja.html?map=c,b', '/jean-(h)/p', '/remera-%C2%B490', '/vieja?q=%3Cb%3E']) expect((await pedir(u)).status, u).toBe(503);
   });
 
   it('manda la IP del visitante sólo con el token privado', async () => {

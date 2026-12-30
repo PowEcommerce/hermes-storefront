@@ -46,8 +46,12 @@ export async function pedirALaApi(ruta: string, init: RequestInit, { ip, timeout
 export const ipDeLaVisita = (h: Pick<Headers, 'get'>): string | null =>
   h.get('cf-connecting-ip') ?? h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
 
-/** Lo que una dirección de verdad no lleva: comillas, `<`, `%`, caracteres de control, `../` o un punto adelante. */
-const RARA = /[^\p{L}\p{M}\p{N} _.,:+&=?/[\]-]|\.\.|\/\./u;
+/**
+ * Lo que ningún slug lleva: `<`, `>`, `"`, caracteres de control, `../` o un punto
+ * adelante. Es corta a propósito: hay productos con paréntesis, tildes sueltas o
+ * apóstrofos, y si el firewall frena a la tienda entera no pueden pasar a «no existe».
+ */
+const RARA = /[<>"\p{Cc}]|\.\.\/|\/\./u;
 
 const decodificar = (s: string) => {
   try {
@@ -63,12 +67,12 @@ const decodificar = (s: string) => {
  *
  * Un 403 por el token o la tienda es otra cosa y tiene que verse: la API lo
  * contesta en JSON, y el del firewall no. Y si el firewall rechaza una dirección
- * común, está frenando a la tienda entera: también es una falla.
+ * común, está frenando a la tienda entera: también es una falla. De `url` se mira
+ * sólo la ruta: en la query van datos (`items?skus=`), no la dirección.
  */
 export function direccionRechazada(res: Response, url: string): boolean {
   if (res.status === 414) return true; // Demasiado larga.
   if (res.status !== 400 && res.status !== 403) return false;
   if (res.status === 403 && /json/i.test(res.headers.get('content-type') ?? '')) return false;
-  // Dos veces: `redirects/resolve` lleva la dirección, ya codificada, en un parámetro.
-  return RARA.test(decodificar(decodificar(url.replace(/^https?:\/\/[^/]+/, ''))));
+  return RARA.test(decodificar(url.replace(/^https?:\/\/[^/]+/, '').split('?')[0]));
 }

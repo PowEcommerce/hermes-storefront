@@ -22,19 +22,22 @@ export const TTL_SEGUNDOS = 300;
  * la tienda junta (sólo se cree con el token privado).
  */
 export async function pedirRedireccion(url: string, init: RequestInit = {}, visitante?: string | null): Promise<Redireccion | null> {
-  return leerRedireccion(await pedir(`resolve?url=${encodeURIComponent(url)}`, init, visitante));
+  const res = await pedir(`resolve?url=${encodeURIComponent(url)}`, init, visitante);
+  // Lo que hay que mirar es la dirección visitada, que acá viaja en un parámetro.
+  return direccionRechazada(res, url) ? null : leerRedireccion(await leer(res, 'resolve'));
 }
 
 export async function pedirBajas(): Promise<string[]> {
-  const { paths } = (await pedir('gone', { cache: 'no-store' })) as { paths?: unknown };
+  const { paths } = (await leer(await pedir('gone', { cache: 'no-store' }), 'gone')) as { paths?: unknown };
   if (!Array.isArray(paths)) throw new Error('redirects/gone → respuesta sin `paths`');
   return paths.filter((p): p is string => typeof p === 'string');
 }
 
-async function pedir(ruta: string, init: RequestInit, ip?: string | null): Promise<unknown> {
-  const res = await pedirALaApi(`redirects/${ruta}`, init, { ip, timeoutMs: TIMEOUT_MS });
-  if (direccionRechazada(res, ruta)) return { redirect: null };
-  if (!res.ok) throw new Error(`redirects/${ruta.split('?')[0]} → ${res.status}`);
+const pedir = (ruta: string, init: RequestInit, ip?: string | null) =>
+  pedirALaApi(`redirects/${ruta}`, init, { ip, timeoutMs: TIMEOUT_MS });
+
+async function leer(res: Response, que: string): Promise<unknown> {
+  if (!res.ok) throw new Error(`redirects/${que} → ${res.status}`);
   return res.json();
 }
 

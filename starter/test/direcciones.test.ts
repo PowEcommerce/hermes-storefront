@@ -10,6 +10,7 @@ vi.mock('@hermesecommerce/storefront/next', async () => ({
 
 import { esNoEncontrado } from '../lib/errors';
 import { hermes } from '../lib/hermes';
+import { pedirRedireccion } from '../lib/redirecciones';
 
 const html = (status: number) => new Response(`<html>${status}</html>`, { status, headers: { 'content-type': 'text/html' } });
 const json = (status: number, error: string) => Response.json({ error }, { status });
@@ -24,7 +25,7 @@ describe('la API rechaza la dirección', () => {
   it.each([
     ['../../etc/passwd', 403],
     ['<script>alert(1)</script>', 403],
-    ["x' or 1=1--", 403],
+    ['14"', 403],
     ['\u0000', 400],
     ['.env', 403],
   ])('%j → %i: no existe', async (slug, status) => {
@@ -51,6 +52,14 @@ describe('la API rechaza a la tienda', () => {
 
   it('el firewall la frena entera: una dirección común no pasa a «no existe»', async () => {
     responde = () => html(403);
-    for (const slug of ['remera-lisa', 'pañuelo otoño', 'camisa ', 'JACKET_2.0', 'pan\u0303uelo']) expect(await producto(slug)).toBe('falla 403');
+    for (const slug of ['remera-lisa', 'pañuelo otoño', 'camisa ', 'JACKET_2.0', 'pan\u0303uelo', 'jean-(h)', 'remera-´90', "l'été", '50%-off', 'a&b;c!', 'talle*', 'n°5', 'remera..lisa'])
+      expect(await producto(slug), slug).toBe('falla 403');
+  });
+
+  it('lo que va en la query no es la dirección', async () => {
+    responde = () => html(403);
+    await expect(hermes.catalog.bySkus(['<14">', '../x'])).rejects.toMatchObject({ status: 403 });
+    await expect(pedirRedireccion('/vieja?q=<b>')).rejects.toThrow('403');
+    expect(await pedirRedireccion('/vieja-%3Cb%3E')).toBeNull();
   });
 });
