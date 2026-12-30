@@ -25,21 +25,40 @@ const REINTENTO_MS = 60_000;
 const YA_MEDIDAS = new Map<string, { medidas?: Medidas; hasta: number }>();
 const TOPE = 1000;
 
+/**
+ * Cuántas se miden por página, como mucho: el hosting admite 50 pedidos por
+ * visita, y también cuentan los de los datos. Las que quedan afuera salen sin su
+ * lugar reservado y se miden en las visitas siguientes.
+ */
+const POR_PAGINA = 20;
+/** Las medidas en este dibujo de la página. */
+const deEstaPagina = cache(() => ({ medidas: 0 }));
+
 /** Las medidas del archivo, o `undefined` si no se pueden saber. NUNCA tira. */
 export const medidasDeFoto = cache(async (url: string): Promise<Medidas | undefined> => {
   const ya = YA_MEDIDAS.get(url);
   if (ya && ya.hasta > Date.now()) return ya.medidas;
+  const pagina = deEstaPagina();
+  if (!esDelCdn(url) || pagina.medidas >= POR_PAGINA) return undefined;
+  pagina.medidas++;
   const medidas = await pedirMedidas(url);
   if (YA_MEDIDAS.size >= TOPE) YA_MEDIDAS.delete(YA_MEDIDAS.keys().next().value!);
   YA_MEDIDAS.set(url, { medidas, hasta: medidas ? Infinity : Date.now() + REINTENTO_MS });
   return medidas;
 });
 
+function esDelCdn(url: string): boolean {
+  try {
+    return new URL(url).hostname.endsWith(CDN);
+  } catch {
+    return false;
+  }
+}
+
 /** `format=json` devuelve ~100 bytes en lugar de la foto. */
 async function pedirMedidas(url: string): Promise<Medidas | undefined> {
   try {
     const foto = new URL(url);
-    if (!foto.hostname.endsWith(CDN)) return undefined;
     const r = await fetch(`${foto.origin}/cdn-cgi/image/format=json${foto.pathname}`, {
       next: { revalidate: 31_536_000 },
       signal: AbortSignal.timeout(ESPERA_MS),
