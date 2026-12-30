@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_API_URL } from '@hermesecommerce/storefront';
 
 const api = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 let bajas: () => Response = () => Response.json({ paths: [] });
@@ -60,16 +61,16 @@ describe('middleware', () => {
     expect([r.status, r.headers.get('location')]).toEqual([301, 'https://www.marca.com/productos/remera?utm_source=x']);
     expect(r.headers.get('cache-control')).toBe('public, max-age=3600');
     const [url, init] = api.mock.calls[0];
-    expect(url).toBe('https://api.pow.la/api/v2/redirects/resolve?url=%2Fremera%2Fp');
+    expect(url).toBe(`${DEFAULT_API_URL}/api/v2/redirects/resolve?url=%2Fremera%2Fp`);
     expect(new Headers(init?.headers).get('x-storefront-token')).toBe('pst_x');
     // Sin User-Agent el firewall de la API contesta 403 y la URL vieja da 503.
     expect(new Headers(init?.headers).get('user-agent')).toBeTruthy();
   });
 
   it('HERMES_API_URL terminada en /api (así la carga el hosting) no la duplica', async () => {
-    vi.stubEnv('HERMES_API_URL', 'https://api.pow.la/api/');
+    vi.stubEnv('HERMES_API_URL', 'https://api.test/api/');
     await pedir('/remera/p');
-    expect(consultas()[0][0]).toBe('https://api.pow.la/api/v2/redirects/resolve?url=%2Fremera%2Fp');
+    expect(consultas()[0][0]).toBe('https://api.test/api/v2/redirects/resolve?url=%2Fremera%2Fp');
   });
 
   it('el destino recibe la medición de la visita, sin pisar la suya ni pasar lo demás', async () => {
