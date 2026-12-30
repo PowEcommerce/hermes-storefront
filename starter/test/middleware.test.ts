@@ -124,6 +124,11 @@ describe('middleware', () => {
     expect([con.get('x-visitor-ip'), con.get('x-storefront-private-token'), con.get('x-storefront-token')]).toEqual(['200.1.2.3', 'psk_x', null]);
   });
 
+  it('una dirección mal codificada: 400, no un error de la tienda', async () => {
+    for (const u of ['/productos/%E0%A4%A', '/categoria/50%/']) expect((await pedir(u)).status).toBe(400);
+    expect((await pedir('/productos/50%25')).headers.get('x-middleware-next')).toBe('1');
+  });
+
   it('nunca redirige a otro sitio', async () => {
     for (const location of ['https://evil.com', '//evil.com', '/\\evil.com']) {
       responde({ status: 301, location });

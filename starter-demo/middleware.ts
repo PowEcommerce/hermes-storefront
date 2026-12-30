@@ -24,6 +24,9 @@ export async function middleware(req: NextRequest): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return NextResponse.next();
   const { pathname, search } = req.nextUrl;
 
+  // Mal codificada (`/productos/%E0`): Next no la puede leer y contestaría un 500.
+  if (!seLee(pathname)) return pagina(400, 'Esta dirección no es válida', { 'Cache-Control': 'no-store' });
+
   const definitiva = urlDefinitiva(pathname, search);
   if (definitiva) return redirigir(req, definitiva, 308);
   if (esRuido(pathname)) return NextResponse.next();
@@ -40,6 +43,15 @@ export async function middleware(req: NextRequest): Promise<Response> {
   }
   if (!r) return NextResponse.next();
   return r.status === 410 ? paginaDadaDeBaja() : redirigir(req, conMedicion(r.location, search), 301);
+}
+
+function seLee(ruta: string): boolean {
+  try {
+    decodeURIComponent(ruta);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function redirigir(req: NextRequest, a: string, status: 301 | 308): Response {
