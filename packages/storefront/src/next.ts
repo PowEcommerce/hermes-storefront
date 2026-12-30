@@ -17,6 +17,7 @@ import {
   type StorefrontClientOptions,
 } from './client';
 import type { CacheAdapter, CacheTtl } from './cache';
+import { hosting, pedido, purgarEnElHosting } from './hosting';
 import { handleRevalidateWebhook, type RevalidateTag } from './revalidate';
 import type { StorefrontRevalidateEvent } from './types';
 
@@ -81,6 +82,26 @@ export function purgarTagDeNext(t: RevalidateTag): void {
   else revalidateTag(t.tag, 'max');
 }
 
+/**
+ * En el hosting de Hermes se purga acá, y se espera, ANTES de contestar el
+ * webhook. Next purga recién después de contestar: si fallara, Pow ya tendría
+ * un 200 y no reintentaría.
+ */
+async function purgarElHosting(tags: RevalidateTag[]): Promise<void> {
+  if (!hosting()) return;
+  const ahora = Date.now();
+  await purgarEnElHosting(
+    tags.map(({ tag, mode }) => ({
+      tag,
+      stale: ahora,
+      expire: mode === 'hard' ? ahora : ahora + UN_ANIO_MS,
+    })),
+  );
+  const p = pedido();
+  if (p) p.hermesPurgados = tags.map((t) => t.tag);
+}
+const UN_ANIO_MS = 365 * 86_400_000;
+
 export interface CreateRevalidateRouteOptions {
   /** El secreto de la suscripción `storefront/revalidate` (`whsec_…`). */
   secret: string | undefined;
@@ -124,6 +145,7 @@ export function createRevalidateRoute(opciones: CreateRevalidateRouteOptions) {
       secret: opciones.secret,
       toleranceSec: opciones.toleranceSec,
       onTags: async (tags, event) => {
+        if (!opciones.revalidate) await purgarElHosting(tags);
         for (const t of tags) await purgar(t);
         await opciones.onTags?.(tags, event);
       },

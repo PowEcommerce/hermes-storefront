@@ -181,19 +181,18 @@ export function securityHeaders(env: Env = process.env, opts: OpcionesDeHeaders 
 export const RUTAS_DE_LA_TIENDA = `/:path((?!(?:${RUTAS_DE_PREVIEW.map((r) => r.slice(1)).join('|')})$).*)`;
 
 /**
- * Las páginas que son IGUALES PARA TODOS pero leen la URL (color, filtros,
- * página): el hosting de Hermes guarda una copia por URL durante un minuto, y
- * después sirve ésa mientras arma la nueva. El navegador no ve estos headers.
+ * Las páginas que son IGUALES PARA TODOS pero leen la URL (el color), así que
+ * Next no las puede guardar: el hosting de Hermes guarda una copia por URL
+ * durante un minuto, y los diez siguientes sirve ésa mientras arma la nueva. El
+ * navegador no ve este header. Hoy el hosting lo mira sólo en la ficha.
  *
- * No sumes acá una página que lea cookies o la sesión: lo que ve una persona lo
+ * No lo pongas en una página que lea cookies o la sesión: lo que ve una persona lo
  * verían las demás. Lo de cada uno (el carrito, el nombre) va del lado del
  * navegador, como en CartBadge.
  */
-export const RUTAS_IGUALES_PARA_TODOS = ['/productos/:slug', '/categorias/:ruta*', '/info/:path'];
+export const RUTAS_IGUALES_PARA_TODOS = ['/productos/:slug'];
 const COPIA_EN_EL_HOSTING: Header[] = [
   { key: 'Hermes-CDN-Cache-Control', value: 'public, s-maxage=60, stale-while-revalidate=600' },
-  // Lo que comparten todas: si la marca lo cambia, las copias se borran.
-  { key: 'Hermes-Cache-Tag', value: 'settings, header, footer, announcement, category-page-blocks' },
 ];
 
 /** Las reglas de `headers()` de next.config.ts. */

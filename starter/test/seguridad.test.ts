@@ -61,8 +61,8 @@ describe('destinoSeguro (?volver=…)', () => {
 
 describe('copia en el hosting', () => {
   const conCopia = reglasDeHeaders().filter((r) => r.headers.some((h) => /^hermes-cdn-cache-control$/i.test(h.key)));
-  it('sólo la ficha, el listado y las páginas de información', () => {
-    expect(conCopia.map((r) => r.source)).toEqual(['/productos/:slug', '/categorias/:ruta*', '/info/:path']);
+  it('sólo la ficha', () => {
+    expect(conCopia.map((r) => r.source)).toEqual(['/productos/:slug']);
   });
   it.each(RUTAS_IGUALES_PARA_TODOS)('%s no lee cookies ni headers: es igual para todos', (ruta) => {
     const carpeta = join(__dirname, '..', 'app', ruta.split('/')[1]);

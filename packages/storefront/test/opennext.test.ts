@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorefrontClient } from '../src/client';
 import { hermesCache, rutaDeLaClave } from '../src/opennext';
 
-const { incrementalCache, tagCache, queue } = hermesCache();
+const { incrementalCache: real, tagCache, queue } = hermesCache();
+/** Se guarda por detrás: acá se espera, para mirar cómo quedó. */
+const incrementalCache = {
+  ...real,
+  set: async (...a: Parameters<typeof real.set>) => {
+    await real.set(...a);
+    await esperar();
+  },
+};
 const g = globalThis as Record<string | symbol, any>;
 const CONTEXTO = Symbol.for('__cloudflare-context__');
 let hoy = 1_800_000_000_000;
@@ -154,7 +162,7 @@ describe('hermesCache', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const f of Object.values(hosting)) f.mockRejectedValue(new Error('caído'));
     expect(await html('/index')).toBeNull();
-    await expect(incrementalCache.set('/index', pagina('v1'))).resolves.toBeUndefined();
+    await incrementalCache.set('/index', pagina('v1'));
     expect(await tagCache.isStale(['nunca-visto'], 1)).toBe(true);
     await queue.send({ MessageBody: { host: 'a.com', url: '/' } });
     await esperar();
@@ -183,11 +191,111 @@ describe('hermesCache', () => {
     expect(colo.size).toBe(0);
   });
 
+  it('una dirección que no existe: un minuto en el centro de datos, y nada en el hosting', async () => {
+    const no = { ...(pagina('no está', 'landings', 3600) as object), meta: { status: 404, headers: { 'x-next-cache-tags': 'landings' } } } as never;
+    await incrementalCache.set('/pages/inventada', no);
+    expect(hosting.guardar).not.toHaveBeenCalled();
+    expect([...colo.values()][0].headers.get('cache-control')).toBe('max-age=60');
+    expect(await html('/pages/inventada')).toBe('no está');
+  });
+
+  it('dos instancias: la que no se enteró de la purga no deja lo viejo guardado como nuevo', async () => {
+    vi.resetModules();
+    const otra = (await import('../src/opennext')).hermesCache();
+    // B sabe de antes que `home` no se purgó.
+    await otra.tagCache.isStale(['home'], Date.now());
+    masTarde(6_000);
+    // A purga. B arma la página recién después, con lo que sabía.
+    await tagCache.writeTags([{ tag: 'home', stale: Date.now(), expire: Date.now() + 1e12 }]);
+    masTarde(1_000);
+    await otra.incrementalCache.get('/index');
+    expect(await otra.tagCache.isStale(['home'], Date.now() - 2_000)).toBe(false); // todavía no se enteró
+    await otra.incrementalCache.set('/index', pagina('precio viejo'));
+    await esperar();
+    // Para A (y para B, apenas pregunte) esa página es vieja: se rearma.
+    masTarde(1_000, true);
+    const c = (await incrementalCache.get('/index')) as any;
+    expect(await tagCache.isStale(['home'], c.lastModified)).toBe(true);
+    masTarde(10_000);
+    expect(await otra.tagCache.isStale(['home'], c.lastModified)).toBe(true);
+  });
+
+  it('la que se rearma por detrás pregunta de nuevo por los tags: sale bien de una', async () => {
+    vi.resetModules();
+    const otra = (await import('../src/opennext')).hermesCache();
+    await otra.tagCache.isStale(['home'], Date.now());
+    masTarde(3_000);
+    const antes = Date.now() - 1_000;
+    await tagCache.writeTags([{ tag: 'home', stale: Date.now(), expire: Date.now() + 1e12 }]);
+    masTarde(1_000);
+    expect(await otra.tagCache.isStale(['home'], antes)).toBe(false);
+    pedido = { isISRRevalidation: true };
+    await otra.incrementalCache.get('/index');
+    const preguntas = hosting.estados.mock.calls.length;
+    expect(await otra.tagCache.isStale(['home'], antes)).toBe(true);
+    expect(await otra.tagCache.isStale(['home'], antes)).toBe(true);
+    // Una vez en todo el pedido, no por cada dato.
+    expect(hosting.estados.mock.calls.length - preguntas).toBeLessThanOrEqual(1);
+  });
+
   it('la ruta de una clave de Next', () => {
     const k = `/route-cache/APP_PAGE/${'a'.repeat(64)}/$`;
     expect(rutaDeLaClave(`${k}/index`)).toBe('/');
     expect(rutaDeLaClave(`${k}/pages/x`)).toBe('/pages/x');
     expect(rutaDeLaClave('index')).toBe('/');
     expect(rutaDeLaClave('/pages/x')).toBe('/pages/x');
+  });
+});
+
+describe('el hosting no contesta', () => {
+  const nunca = () => new Promise<never>(() => {});
+  /** Una visita que mira la página, sus tags y cinco datos, y guarda. */
+  const visita = async (c: ReturnType<typeof hermesCache>) => {
+    pedido = {};
+    const t = performance.now();
+    await c.incrementalCache.get('/index');
+    await c.tagCache.isStale(['home', 'header'], 1);
+    for (let i = 0; i < 5; i++) await c.tagCache.isStale([`dato-${i}`], 1);
+    await c.incrementalCache.set('/index', pagina('v'));
+    return performance.now() - t;
+  };
+  let c: ReturnType<typeof hermesCache>;
+  beforeEach(async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.resetModules();
+    c = (await import('../src/opennext')).hermesCache();
+  });
+
+  it('colgado: lo espera UNA visita (1 s); las demás siguen de largo, y vuelve solo', async () => {
+    const bien = { leer: hosting.leer.getMockImplementation()!, estados: hosting.estados.getMockImplementation()! };
+    for (const f of Object.values(hosting)) f.mockImplementation(nunca);
+    expect(await visita(c)).toBeLessThan(1_500);
+    for (let i = 0; i < 20; i++) expect(await visita(c)).toBeLessThan(100);
+    masTarde(11_000);
+    // La sonda va por detrás: tampoco ésta espera.
+    expect(await visita(c)).toBeLessThan(100);
+    await esperar();
+    hosting.leer.mockImplementation(bien.leer);
+    hosting.estados.mockImplementation(bien.estados);
+    hosting.guardar.mockImplementation(async (k: string, texto: string, d: { en: number }) => (paginas.set(k, { texto, en: d.en }), true));
+    masTarde(11_000);
+    await visita(c);
+    await esperar();
+    await visita(c);
+    await esperar();
+    pedido = {};
+    expect(((await c.incrementalCache.get('/index')) as any)?.value.html).toBe('v');
+  }, 20_000);
+
+  it('lento pero sin colgarse: una visita no lo espera más de 2 s en total', async () => {
+    vi.useRealTimers();
+    for (const n of ['leer', 'estados']) hosting[n].mockImplementation(() => new Promise((ok) => setTimeout(() => ok(n === 'leer' ? null : []), 800)));
+    expect(await visita(c)).toBeLessThan(2_500);
+    expect(await visita(c)).toBeLessThan(100);
+  }, 20_000);
+
+  it('guardar no demora la visita', async () => {
+    hosting.guardar.mockImplementation(nunca);
+    expect(await visita(c)).toBeLessThan(200);
   });
 });

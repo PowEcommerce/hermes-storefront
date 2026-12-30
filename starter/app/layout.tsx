@@ -6,6 +6,7 @@ import { getGoPersonal } from '@/lib/gopersonal';
 import { getNavigationProgress } from '@/lib/navigation-progress';
 import { GoPersonal } from '@/components/GoPersonal';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
+import { MarcaDeFalla } from '@/components/MarcaDeFalla';
 import { Header } from '@/components/Header';
 import './globals.css';
 
@@ -36,6 +37,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col font-sans antialiased">
         {/* Google Tag Manager: sólo si la marca tiene un contenedor (lib/gtm.ts). */}
         <GoogleTagManager />
+        {/* Que el hosting no guarde una página armada con la API fallando. */}
+        <MarcaDeFalla />
         {/* Barra de carga al navegar (se maneja en Hermes: lib/navigation-progress.ts), y que
             mover apenas el mouse no pierda el click. */}
         <NavigationProgress {...barra} />

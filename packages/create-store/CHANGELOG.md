@@ -4,10 +4,10 @@
 
 - Las tiendas nuevas nacen con **caché en el hosting**: las páginas estáticas se
   sirven sin rearmarlas y se purgan solas cuando la marca cambia algo; de la
-  ficha, el listado y `/info` se guarda una copia por URL durante un minuto.
-  Para sumarla a una tienda ya creada: `@hermesecommerce/storefront` 0.8, el
-  `open-next.config.ts` y los headers de `RUTAS_IGUALES_PARA_TODOS`
-  (`lib/security-headers.ts`) del template.
+  ficha se guarda una copia por URL durante un minuto. Para sumarla a una tienda
+  ya creada: `@hermesecommerce/storefront` 0.8 y, del template,
+  `open-next.config.ts`, el header de `RUTAS_IGUALES_PARA_TODOS`
+  (`lib/security-headers.ts`) y `components/MarcaDeFalla.tsx` en el layout.
 
 ## 0.9.0
 

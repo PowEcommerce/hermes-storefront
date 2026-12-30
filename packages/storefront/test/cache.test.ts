@@ -280,6 +280,44 @@ describe('webhook storefront/revalidate', () => {
     ]);
   });
 
+  it('createRevalidateRoute en el hosting de Hermes: purga antes de contestar, una sola vez, y si no puede → 500', async () => {
+    const g = globalThis as Record<string | symbol, any>;
+    const CONTEXTO = Symbol.for('__cloudflare-context__');
+    const purgar = vi.fn(async (_marcas: Array<{ tag: string; stale: number; expire: number }>) => 1);
+    const pedido = {};
+    g[CONTEXTO] = { env: { HERMES_CACHE: { purgar } } };
+    g.__openNextAls = { getStore: () => pedido };
+    const raw = evento([
+      { tag: 'products', mode: 'soft' },
+      { tag: 'landing-x', mode: 'hard' },
+    ]);
+    const post = () =>
+      createRevalidateRoute({ secret: SECRET })(
+        new Request('https://a.test/x', { method: 'POST', headers: { 'x-webhook-signature': firmar(raw) }, body: raw }),
+      );
+    try {
+      expect((await post()).status).toBe(200);
+      expect(purgar).toHaveBeenCalledTimes(1);
+      const [blanda, dura] = purgar.mock.calls[0][0];
+      expect(blanda.expire).toBeGreaterThan(Date.now() + 1e10);
+      expect(dura.expire).toBeLessThanOrEqual(Date.now());
+      // Después Next llama a `writeTags` con los mismos: no se purgan de nuevo.
+      const { hermesCache } = await import('../src/opennext');
+      await hermesCache().tagCache.writeTags([{ tag: 'products', stale: 1 }]);
+      expect(purgar).toHaveBeenCalledTimes(1);
+      await hermesCache().tagCache.writeTags(['otro']);
+      expect(purgar).toHaveBeenCalledTimes(2);
+
+      revalidateTag.mockClear();
+      purgar.mockRejectedValue(new Error('caído'));
+      expect((await post()).status).toBe(500);
+      expect(revalidateTag).not.toHaveBeenCalled();
+    } finally {
+      delete g[CONTEXTO];
+      delete g.__openNextAls;
+    }
+  });
+
   it('createRevalidateRoute: sin secreto → 500; firma mala → 401 sin purgar', async () => {
     const raw = evento([{ tag: 'x', mode: 'soft' }]);
     const req = (firma: string) =>

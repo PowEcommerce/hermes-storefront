@@ -309,10 +309,11 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   En el hosting de Hermes, `hermesCache()` ([`open-next.config.ts`](./open-next.config.ts))
   guarda además las páginas estáticas (la home, las landings): se sirven sin
   rearmarlas y, cuando llega una purga, se muestra la copia anterior mientras se
-  arma la nueva. La ficha, el listado y `/info` leen la URL: de ésas el hosting
-  guarda una copia por URL durante un minuto (`RUTAS_IGUALES_PARA_TODOS` en
-  [`lib/security-headers.ts`](./lib/security-headers.ts)). **No sumes ahí una
-  página que lea cookies o la sesión**: lo que ve una persona lo verían las demás.
+  arma la nueva. La ficha lee la URL (el color): de ésa el hosting guarda una
+  copia por URL durante un minuto (`RUTAS_IGUALES_PARA_TODOS` en
+  [`lib/security-headers.ts`](./lib/security-headers.ts)), salvo que la API haya
+  fallado mientras se armaba (`components/MarcaDeFalla.tsx`, en el layout). **No
+  leas cookies ni la sesión en la ficha**: lo que ve una persona lo verían las demás.
 - **Comprador en cookies httpOnly** ([`lib/cookies.ts`](./lib/cookies.ts)):
   `hermes_cart` (token `crt_`, 30 días), `hermes_customer` (access, 15 min) y
   `hermes_customer_refresh`. El navegador nunca ve los tokens; todo pasa por

@@ -596,19 +596,28 @@ guarda nada y la tienda anda igual.
   rollback y cada preview arrancan de cero.
 - **Purga**: `soft` sirve la copia anterior y la rearma por detrás, sin esperar
   una visita; `hard` la vence. Llega a todas las copias en unos 10 segundos.
+  `createRevalidateRoute` purga en el hosting antes de contestar: si no puede,
+  contesta 500 y Hermes reintenta.
 - **Con la API caída** se sigue sirviendo la última copia buena: una página
   armada con un error de red, un 429 o un 5xx no la reemplaza.
-- **Páginas dinámicas iguales para todos** (las que leen `searchParams` pero no
-  cookies): pedile al hosting una copia por URL con estos headers en
-  `next.config.ts`. Nunca se guarda una respuesta con `Set-Cookie`, `private`,
-  `no-store` o con error, ni `/carrito`, `/cuenta`, `/checkout` o `/api`.
+- **Si el hosting no contesta**, lo espera una sola visita: las demás siguen sin
+  caché hasta que vuelva.
+- **La ficha** (`/productos/<slug>`) lee la URL y por eso es dinámica: el hosting
+  guarda una copia por URL, 60 segundos y hasta 10 minutos más mientras se
+  rearma, si la página lo pide con este header en `next.config.ts`:
 
   ```
-  Hermes-CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=600
-  Hermes-Cache-Tag: settings, header, footer
+  Hermes-CDN-Cache-Control: public
   ```
 
-  `x-hermes-cache: HIT | STALE | MISS` dice cómo salió.
+  Sólo si es igual para todos: se arma sin las cookies ni los headers de la
+  visita. Nunca se guarda una respuesta con `Set-Cookie`, `private`, `no-store`,
+  un `Vary` propio, un error o más de 2 MB, ni una armada con la API fallando
+  (`components/MarcaDeFalla.tsx` de los templates, que va en el layout). Los
+  parámetros con los que puede cambiar son `color`, `talle`, `variant_id` y
+  `main_property_id`; con otro que no sea de medición, va derecho a la tienda.
+
+  `x-hermes-cache: HIT | STALE | MISS | COALESCED` dice cómo salió.
 
 ### Otros frameworks
 
