@@ -11,6 +11,8 @@ import {
   type PbType,
   type SkuProduct,
 } from '@hermesecommerce/storefront';
+import { productosDeLosCanvas } from './canvas';
+import { cardFromListado, type ProductCardData } from './catalog';
 import { hermes } from './hermes';
 import { detalleDeError } from './errors';
 import { linkOptions } from './links';
@@ -56,21 +58,58 @@ export const getLanding = cache(async (slug: string) => {
 const MAX_SKUS = 100;
 
 /**
- * Las tarjetas de TODOS los carruseles de SKUs de la página en un solo pedido
- * (en tandas de 100 si hiciera falta). Cada bloque toma las suyas con
- * `matchSkuRecords`. Si el endpoint falla, los carruseles no se dibujan y la
- * página sigue.
+ * Las tarjetas de TODOS los carruseles de SKUs de la página (y de los productos
+ * elegidos a mano en un «Armá tu bloque») en un solo pedido, en tandas de 100
+ * si hiciera falta. Cada bloque toma las suyas con `matchSkuRecords`. Si el
+ * endpoint falla, los carruseles no se dibujan y la página sigue.
  */
 export async function productsForBlocks(page: NormalizedPageBlocks): Promise<SkuProduct[]> {
-  const skus = collectPageSkus(page.blocks);
+  const skus = [...new Set([...collectPageSkus(page.blocks), ...productosDeLosCanvas(page.blocks).skus])];
   if (!skus.length) return [];
   const tandas: string[][] = [];
   for (let i = 0; i < skus.length; i += MAX_SKUS) tandas.push(skus.slice(i, i + MAX_SKUS));
   try {
     const res = await Promise.all(tandas.map((t) => hermes.catalog.bySkus(t)));
-    return res.flatMap((r) => r.records ?? []);
+    // Un record vacío rompería el dibujo de todos los carruseles.
+    return res.flatMap((r) => r.records ?? []).filter((r) => r != null);
   } catch (e) {
     console.error('[hermes] productos de los carruseles (items?skus=):', detalleDeError(e));
     return [];
+  }
+}
+
+/** Cuántas categorías se piden a la vez. */
+const CATEGORIAS_A_LA_VEZ = 6;
+
+/** Cuánto se espera a cada una: la página sale sin esos productos antes que no salir. */
+const ESPERA_POR_CATEGORIA_MS = 3000;
+
+/** Las tarjetas de cada categoría que muestra un «Armá tu bloque», por slug. */
+export type ProductsByCategory = Readonly<Record<string, readonly ProductCardData[]>>;
+
+/**
+ * Los productos de las categorías elegidas en los «Armá tu bloque» de la página:
+ * un pedido por categoría (no por pieza), de a `CATEGORIAS_A_LA_VEZ`. Sin ninguna,
+ * no pide nada. La que falla o no contesta a tiempo queda vacía y la página sigue.
+ */
+export async function categoryProductsForBlocks(page: NormalizedPageBlocks): Promise<ProductsByCategory> {
+  const categorias = [...productosDeLosCanvas(page.blocks).categorias];
+  const tarjetas: [string, ProductCardData[]][] = [];
+  for (let i = 0; i < categorias.length; i += CATEGORIAS_A_LA_VEZ)
+    tarjetas.push(...(await Promise.all(categorias.slice(i, i + CATEGORIAS_A_LA_VEZ).map(tarjetasDeCategoria))));
+  return Object.fromEntries(tarjetas);
+}
+
+async function tarjetasDeCategoria([category, limit]: [string, number]): Promise<[string, ProductCardData[]]> {
+  try {
+    const { items } = await hermes.catalog.products(
+      { category, limit },
+      { signal: AbortSignal.timeout(ESPERA_POR_CATEGORIA_MS) },
+    );
+    // Un producto vacío o sin variante se saltea: los demás salen igual.
+    return [category, (items ?? []).filter((p) => p?.variant).map(cardFromListado)];
+  } catch (e) {
+    console.error(`[hermes] productos de la categoría ${category}:`, detalleDeError(e));
+    return [category, []];
   }
 }

@@ -1,0 +1,89 @@
+/* Los productos de una pieza (ver FilaDeTarjetas.tsx): en compu entran las
+   columnas elegidas; en celular, dos y un poco de la siguiente, para que se vea
+   que sigue. */
+.fila {
+  position: relative;
+}
+
+.pista {
+  --separacion: 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--separacion)) / 2.2);
+  gap: var(--separacion);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.pista::-webkit-scrollbar {
+  display: none;
+}
+
+.pista > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.flecha {
+  display: none;
+}
+
+/* Las tarjetas que no entran de entrada no se arman (ni piden sus fotos) hasta
+   que se acercan: el navegador baja también las `lazy` que están al costado, y
+   le pelearían la red a lo primero de la página. */
+@media (max-width: 991px) {
+  .pista > [data-despues-celular] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 0px;
+  }
+}
+
+@media (min-width: 992px) {
+  .pista {
+    --separacion: 16px;
+    grid-auto-columns: calc((100% - (var(--columnas, 4) - 1) * var(--separacion)) / var(--columnas, 4));
+  }
+
+  .pista > [data-despues-compu] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 0px;
+  }
+
+  .flecha {
+    position: absolute;
+    top: 40%;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(0 0 0 / 12%);
+    border-radius: 50%;
+    background: #ffffff;
+    color: #111111;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: opacity 0.2s ease;
+  }
+
+  /* Asoman un poco, hasta donde llega el margen del bloque (Canvas.module.css). */
+  .anterior {
+    left: calc(-1 * min(12px, var(--lado, 0px)));
+  }
+
+  .siguiente {
+    right: calc(-1 * min(12px, var(--lado, 0px)));
+  }
+
+  .flecha:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

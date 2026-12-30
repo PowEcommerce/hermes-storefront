@@ -1,0 +1,146 @@
+/* Los slides de «Armá tu bloque» (ver Carrusel.tsx). */
+
+.carrusel {
+  position: relative;
+  height: 100%;
+}
+
+.carrusel:has(> .flecha) {
+  --lugar-de-las-flechas: 68px;
+}
+
+.fila {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.fila::-webkit-scrollbar {
+  display: none;
+}
+
+/* Todos miden lo del más alto: al pasar no se mueve nada de la página. */
+.lugar {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.fila[data-encimados] {
+  display: grid;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.fila[data-encimados] > .lugar {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s 0.6s;
+}
+
+.fila[data-encimados] > .lugar[data-actual] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease;
+}
+
+/* Al volver a un slide, sus piezas entran de nuevo. */
+.fila[data-encimados] > .lugar:not([data-actual]) [data-efecto] {
+  animation: none;
+}
+
+.flecha {
+  position: absolute;
+  top: 50%;
+  z-index: 30;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+  opacity: 0.85;
+  transform: translateY(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.flecha:hover,
+.flecha:focus-visible {
+  opacity: 1;
+}
+
+.anterior {
+  left: 12px;
+}
+
+.siguiente {
+  right: 12px;
+}
+
+.siguiente svg {
+  transform: scaleX(-1);
+}
+
+@media (min-width: 768px) {
+  .flecha {
+    display: flex;
+  }
+}
+
+.puntos {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+/* 24 px para tocar, 8 a la vista. El borde los separa de una foto clara. */
+.punto {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.punto::before {
+  position: absolute;
+  inset: 8px;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  content: '';
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.punto[aria-current] {
+  width: 36px;
+}
+
+.punto[aria-current]::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fila[data-encimados] > .lugar {
+    transition: none;
+  }
+}

@@ -1,0 +1,59 @@
+/* El reloj de la pieza «Cuenta regresiva». Los tamaños salen del ancho de la
+   pieza (`cqw`), no de la pantalla: una angosta en compu mide lo mismo que en un
+   celular. `--en-x` es la alineación de la pieza (Canvas.module.css). */
+.cuenta {
+  position: relative;
+  max-width: 100%;
+}
+
+.numeros {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--en-x, center);
+  gap: 8px clamp(8px, 3.5cqw, 32px);
+  font-size: clamp(24px, 11cqw, 56px);
+  font-weight: var(--canvas-titulo-peso, 600);
+  transition: opacity 0.2s ease;
+}
+
+/* Hasta que el navegador sabe cuánto falta: ocupan su lugar sin verse. */
+.numeros[data-esperando] {
+  opacity: 0;
+}
+
+/* El ancho lo pone la cantidad de cifras, no el número: con una letra sin
+   cifras del mismo ancho, el reloj temblaría en cada segundo. */
+.unidad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: calc(var(--cifras, 2) * 1.15ch);
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.rotulo {
+  font-size: clamp(12px, 2.6cqw, 14px);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.paraElLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .numeros {
+    transition: none;
+  }
+}

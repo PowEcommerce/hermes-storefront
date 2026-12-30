@@ -1,0 +1,535 @@
+/* «Armá tu bloque» (PageBlock::Canvas): el fondo, la grilla y las piezas.
+
+   La letra se hereda de la página; los tamaños, los botones y las esquinas son
+   los de tu marca: salen de las variables `--canvas-*` de app/globals.css. Lo de
+   adentro lo dibuja el servidor (Slide.tsx) con atributos `data-*`: así la hoja
+   viaja sólo a las páginas que tienen el bloque, con Caja.tsx.
+
+   Las variables (todas opcionales; acá abajo está el valor de cada una si falta):
+     --canvas-titulo-{xl,l,m,s,letra,peso,alto,espaciado,mayusculas}
+     --canvas-texto-{l,m,s,alto}
+     --canvas-boton-{fondo,texto,alto,relleno,borde-ancho,esquinas,tamano,peso,espaciado,mayusculas}
+     --canvas-esquinas (del bloque), --canvas-foto-esquinas (de cada foto)
+     --canvas-costado (margen a los lados cuando no hay fondo)
+     --canvas-menu (alto del header fijo) */
+
+.canvas {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  /* Un link al ancla del bloque lo deja debajo del header fijo. */
+  scroll-margin-top: calc(var(--canvas-menu, 0px) + 8px);
+}
+
+/* El hero va por debajo del header: las piezas arrancan donde termina. El bloque
+   crece eso, y el fondo sigue pasando por detrás. */
+:global([data-hero]) .canvas {
+  --tapado: var(--canvas-menu, 0px);
+}
+
+.canvas [data-slide] {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: clip;
+  border-radius: var(--canvas-esquinas, 0);
+  background-color: var(--slide-fondo, transparent);
+}
+
+.canvas [data-fondo],
+.canvas [data-velo],
+.canvas [data-foto] {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+.canvas [data-fondo] {
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.canvas [data-velo] {
+  background: var(--slide-velo);
+  opacity: var(--slide-velo-opacidad);
+}
+
+.canvas [data-foto] {
+  object-fit: cover;
+  object-position: var(--foto-lugar, center);
+}
+
+.canvas [data-entera] [data-foto] {
+  object-fit: contain;
+}
+
+.canvas [data-video] > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: inherit;
+  object-position: inherit;
+}
+
+/* Un video de una sola pantalla, encima de la foto de la otra. */
+@media (max-width: 767px) {
+  .canvas [data-solo='compu'] {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .canvas [data-solo='celular'] {
+    display: none;
+  }
+}
+
+/* Celular: una pieza debajo de la otra, en el orden en que se leen. */
+.canvas [data-grilla] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(var(--alto-celular, 0px) + var(--tapado, 0px));
+  --relleno: 24px;
+  --costado: 20px;
+  --lado: var(--costado);
+  padding: calc(var(--relleno) + var(--tapado, 0px)) var(--lado) var(--relleno);
+}
+
+.canvas [data-pieza] {
+  position: relative;
+  z-index: var(--capa);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  container-type: inline-size;
+  --en-x: flex-start;
+  align-items: var(--en-x);
+  text-align: left;
+}
+
+.canvas [data-al='center'] {
+  --en-x: center;
+  text-align: center;
+}
+
+.canvas [data-al='right'] {
+  --en-x: flex-end;
+  text-align: right;
+}
+
+/* Los productos ocupan su lugar entero y las tarjetas se alinean solas. */
+.canvas [data-tipo='products'] {
+  align-items: stretch;
+  container-type: normal;
+  text-align: inherit;
+}
+
+@media (max-width: 767px) {
+  .canvas [data-sin-celular] {
+    display: none;
+  }
+
+  .canvas [data-al-celular='left'] {
+    --en-x: flex-start;
+    text-align: left;
+  }
+
+  .canvas [data-al-celular='center'] {
+    --en-x: center;
+    text-align: center;
+  }
+
+  .canvas [data-al-celular='right'] {
+    --en-x: flex-end;
+    text-align: right;
+  }
+}
+
+/* Compu: cada pieza en su lugar de la grilla. La fila crece si lo que tiene
+   adentro es más alto. */
+@media (min-width: 768px) {
+  .canvas [data-grilla] {
+    --costado: 24px;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(
+      var(--filas),
+      minmax(calc((var(--alto) * 1px - 2 * var(--relleno) - (var(--filas) - 1) * 8px) / var(--filas)), auto)
+    );
+    align-content: center;
+    justify-content: normal;
+    gap: 8px;
+    min-height: calc(var(--alto) * 1px + var(--tapado, 0px));
+    /* Con flechas a los costados, nada queda debajo de ellas. */
+    padding-inline: max(var(--lado), var(--lugar-de-las-flechas, 0px));
+  }
+
+  .canvas [data-pieza] {
+    grid-area: var(--y) / var(--x) / span var(--h) / span var(--w);
+  }
+
+  /* Un botón nunca es más angosto que su palabra más larga: si no entra en su
+     pieza (una sola columna en una tablet), la pieza se estira. Hacia dónde lo
+     dice `haciaDondeCrece` (lib/canvas.ts). */
+  .canvas [data-tipo='button'] {
+    container-type: normal;
+    justify-self: var(--crece, start);
+    width: 100%;
+    min-width: min-content;
+  }
+
+  .canvas [data-v='center'] {
+    justify-content: center;
+  }
+
+  .canvas [data-v='bottom'] {
+    justify-content: flex-end;
+  }
+}
+
+/* Un slide sin fondo se alinea con el resto de la página (`--canvas-costado`);
+   con fondo, el texto nunca queda pegado al borde de la foto. */
+.canvas [data-slide]:not([data-con-fondo]) [data-grilla] {
+  --lado: var(--canvas-costado, var(--costado));
+}
+
+/* Los textos. El tamaño es el de la marca y baja si la pieza es angosta: una
+   palabra larga no se sale, tampoco en un celular de 320. */
+.canvas [data-texto] {
+  max-width: 100%;
+  margin: 0;
+  color: var(--pieza-color, inherit);
+  font-size: min(var(--tamano), var(--tope));
+  overflow-wrap: break-word;
+  white-space: pre-line;
+}
+
+.canvas [data-tipo='title'] [data-texto] {
+  --tamano: var(--canvas-titulo-l, 34px);
+  --tope: 13cqw;
+  font-family: var(--canvas-titulo-letra, inherit);
+  font-weight: var(--canvas-titulo-peso, 600);
+  letter-spacing: var(--canvas-titulo-espaciado, normal);
+  line-height: var(--canvas-titulo-alto, 1.1);
+  text-transform: var(--canvas-titulo-mayusculas, none);
+  text-wrap: balance;
+}
+
+.canvas [data-tipo='title'] [data-texto='xl'] {
+  --tamano: var(--canvas-titulo-xl, 48px);
+}
+
+.canvas [data-tipo='title'] [data-texto='m'] {
+  --tamano: var(--canvas-titulo-m, 24px);
+}
+
+.canvas [data-tipo='title'] [data-texto='s'] {
+  --tamano: var(--canvas-titulo-s, 20px);
+}
+
+.canvas [data-tipo='text'] [data-texto],
+.canvas [data-al-terminar] {
+  --tamano: var(--canvas-texto-m, 16px);
+  --tope: 100cqw;
+  line-height: var(--canvas-texto-alto, 1.45);
+}
+
+.canvas [data-tipo='text'] [data-texto='l'] {
+  --tamano: var(--canvas-texto-l, 20px);
+}
+
+.canvas [data-tipo='text'] [data-texto='s'] {
+  --tamano: var(--canvas-texto-s, 14px);
+}
+
+@media (max-width: 767px) {
+  .canvas [data-tipo='title'] [data-texto='xl'] {
+    --tope: 11cqw;
+  }
+
+  .canvas [data-tipo='title'] [data-texto='l'] {
+    --tope: 8.5cqw;
+  }
+}
+
+/* Los botones: el de la marca. */
+.canvas [data-boton] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--canvas-boton-alto, 44px);
+  padding: var(--canvas-boton-relleno, 10px 28px);
+  border: var(--canvas-boton-borde-ancho, 1px) solid var(--boton-borde, var(--boton-fondo, var(--fondo-de-la-marca, currentColor)));
+  border-radius: var(--canvas-boton-esquinas, 0);
+  background: var(--boton-fondo, var(--fondo-de-la-marca));
+  color: var(--boton-texto, inherit);
+  font-size: var(--canvas-boton-tamano, 14px);
+  font-weight: var(--canvas-boton-peso, 500);
+  letter-spacing: var(--canvas-boton-espaciado, normal);
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  text-transform: var(--canvas-boton-mayusculas, none);
+  transition: opacity 0.2s ease;
+}
+
+.canvas [data-boton='primary'] {
+  --fondo-de-la-marca: var(--canvas-boton-fondo, #111111);
+  color: var(--boton-texto, var(--canvas-boton-texto, #ffffff));
+}
+
+/* Con el color del texto: se lee sobre cualquier fondo. */
+.canvas [data-boton='secondary'] {
+  border-width: max(1px, var(--canvas-boton-borde-ancho, 1px));
+  border-color: var(--boton-borde, currentColor);
+  background: var(--boton-fondo, transparent);
+}
+
+.canvas [data-boton='link'] {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--boton-fondo, transparent);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* Un borde elegido se ve aunque los botones de la marca no lleven. */
+.canvas [data-boton][data-con-borde] {
+  border: 1px solid var(--boton-borde);
+}
+
+.canvas [data-boton]:hover {
+  opacity: 0.8;
+}
+
+.canvas a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Fotos y videos: en compu llenan su lugar; en celular, la proporción elegida. */
+.canvas [data-tipo='media'] {
+  align-items: stretch;
+}
+
+.canvas [data-medio] {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  overflow: hidden;
+  aspect-ratio: var(--proporcion-celular, auto);
+  border-radius: var(--canvas-foto-esquinas, 0);
+}
+
+@media (min-width: 768px) {
+  .canvas [data-medio] {
+    aspect-ratio: auto;
+  }
+}
+
+/* Sin una proporción elegida, en celular manda la del archivo. La API no dice
+   cuánto mide: se reserva el lugar de una foto vertical y se acomoda al llegar. */
+@media (max-width: 767px) {
+  .canvas [data-auto] [data-foto] {
+    position: static;
+    height: auto;
+  }
+
+  .canvas [data-auto] img[data-foto],
+  .canvas [data-auto] [data-video] > video {
+    height: auto;
+    aspect-ratio: auto 4 / 5;
+  }
+
+  .canvas [data-auto] picture:has(+ [data-solo='celular']) {
+    display: none;
+  }
+}
+
+/* Cuando la cuenta regresiva termina se va sola y queda el texto de después. */
+.canvas [data-cuenta] ~ [data-al-terminar] {
+  display: none;
+}
+
+/* Los efectos: sólo si la persona no pidió menos movimiento. Los de entrada
+   arrancan solos (sin JavaScript también) y terminan siempre a la vista; los
+   de más abajo esperan a que se llegue a ellos (`data-afuera`, que pone
+   efectos.ts). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .canvas [data-efecto='rise'],
+  .canvas [data-efecto='side'],
+  .canvas [data-efecto='focus'] {
+    animation: subir 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) var(--demora, 0ms) backwards;
+  }
+
+  .canvas [data-efecto='side'] {
+    animation-name: lado;
+  }
+
+  .canvas [data-efecto='focus'] {
+    animation-name: foco;
+  }
+
+  .canvas [data-tipo='media'][data-efecto='focus'] {
+    animation-name: foco-de-la-foto;
+  }
+
+  .canvas [data-efecto='pulse'] {
+    animation: latido 1.6s ease-in-out var(--demora, 0ms) infinite;
+  }
+
+  .canvas [data-efecto='zoom'] [data-foto] {
+    animation: zoom 9s ease-in-out infinite alternate;
+  }
+
+  .canvas [data-corre] {
+    animation: corre var(--segundos, 40s) linear infinite;
+  }
+
+  .canvas [data-afuera]:is([data-efecto='rise'], [data-efecto='side'], [data-efecto='focus']) {
+    animation: none;
+    opacity: 0;
+  }
+
+  .canvas [data-afuera],
+  .canvas [data-afuera] :is([data-foto], [data-corre]),
+  .canvas [data-efecto='marquee']:hover [data-corre],
+  .canvas[data-quieto] :is([data-foto], [data-corre], [data-efecto='pulse']) {
+    animation-play-state: paused;
+  }
+
+  @keyframes subir {
+    from {
+      opacity: 0.01;
+      transform: translateY(34px);
+    }
+  }
+
+  @keyframes lado {
+    from {
+      opacity: 0.01;
+      transform: translateX(-46px);
+    }
+  }
+
+  @keyframes foco {
+    from {
+      opacity: 0.01;
+      filter: blur(12px);
+    }
+  }
+
+  /* La foto entra sin desenfoque: animarlo en algo tan grande traba los
+     celulares más lentos. */
+  @keyframes foco-de-la-foto {
+    from {
+      opacity: 0.01;
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes latido {
+    50% {
+      transform: scale(1.035);
+    }
+  }
+
+  @keyframes zoom {
+    to {
+      transform: scale(1.14);
+    }
+  }
+
+  @keyframes corre {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* El texto que corre: una sola línea que da la vuelta. Con menos movimiento,
+   el texto quieto y entero, sin las copias. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .canvas [data-efecto='marquee'] {
+    align-items: stretch;
+  }
+
+  /* Sólo a los costados: los acentos y las patas de las letras sobresalen del
+     renglón. */
+  .canvas [data-efecto='marquee'] [data-texto] {
+    overflow: hidden;
+    overflow: clip visible;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .canvas [data-corre] {
+    display: inline-block;
+  }
+
+  .canvas [data-corre] > span {
+    padding-right: 2em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas [data-corre] > [aria-hidden] {
+    display: none;
+  }
+}
+
+/* Frenar lo que se mueve solo: en el espacio de abajo, sin tapar una pieza. */
+.pausa {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.pausa::before {
+  /* objetivo táctil más grande que el botón */
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+.pausa:hover,
+.pausa:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pausa {
+    display: none;
+  }
+}

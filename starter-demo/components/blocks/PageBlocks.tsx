@@ -4,15 +4,18 @@
 // a sangre y sin separación (las filas editoriales son banner + carrusel de
 // media pantalla pegados); cada bloque pone su propio aire.
 //
-// La primera sección, si es de imagen (Banner, BannerButton, Carousel o Video
-// a ancho completo), es el HERO: lleva `data-hero` y sube debajo del header,
+// La primera sección, si es de imagen (Banner, BannerButton, Carousel, Video o
+// un «Armá tu bloque» con foto de fondo, a ancho completo), es el HERO: lleva `data-hero` y sube debajo del header,
 // que se vuelve transparente encima (ver components/header).
 //
 // Para sumar o pisar un tipo: <PageBlocks components={{ 'PageBlock::ShopTheLook': MiShop }} />.
 import type { ComponentType } from 'react';
 import type { NormalizedBlock, NormalizedPageBlocks, PageBlockType, SkuProduct } from '@hermesecommerce/storefront';
+import { comoCanvas, type TIPO_CANVAS } from '@/lib/canvas';
+import type { ProductsByCategory } from '@/lib/content';
 import { BannerBlock } from './BannerBlock';
 import { BannerButtonBlock } from './BannerButtonBlock';
+import { CanvasBlock, canvasComoHero, canvasParaDibujar } from './CanvasBlock';
 import { CarouselBlock } from './CarouselBlock';
 import { RichTextBlock } from './RichTextBlock';
 import { SkuCarouselBlock, skuCarouselHasProducts } from './SkuCarouselBlock';
@@ -20,12 +23,17 @@ import { VideoBlock } from './VideoBlock';
 import type { BlockProps } from './shared';
 import styles from './Blocks.module.css';
 
-/** Lo que recibe cualquier componente de bloque (los de SKUs, además, los productos de la página). */
-export type AnyBlockProps = BlockProps & { products: readonly SkuProduct[] };
-export type BlockComponents = Partial<Record<PageBlockType, ComponentType<AnyBlockProps>>>;
+/** Los productos de la página, ya pedidos (lib/content.ts). */
+interface PageProducts {
+  products: readonly SkuProduct[];
+  productsByCategory: ProductsByCategory;
+}
 
-const as = <T extends PageBlockType>(c: ComponentType<BlockProps<T> & { products: readonly SkuProduct[] }>) =>
-  c as unknown as ComponentType<AnyBlockProps>;
+/** Lo que recibe cualquier componente de bloque (los que muestran productos usan los de la página). */
+export type AnyBlockProps = BlockProps & PageProducts;
+export type BlockComponents = Partial<Record<PageBlockType | typeof TIPO_CANVAS, ComponentType<AnyBlockProps>>>;
+
+const as = <T extends PageBlockType>(c: ComponentType<BlockProps<T> & PageProducts>) => c as unknown as ComponentType<AnyBlockProps>;
 
 /** Los tipos que la tienda dibuja (98% de los bloques activos en prod). */
 export const BLOCKS: BlockComponents = {
@@ -35,7 +43,15 @@ export const BLOCKS: BlockComponents = {
   'PageBlock::Carousel': as(CarouselBlock),
   'PageBlock::SkuCarousel': as(SkuCarouselBlock),
   'PageBlock::Video': as(VideoBlock),
+  'PageBlock::Canvas': CanvasBlock as unknown as ComponentType<AnyBlockProps>,
 };
+
+/**
+ * Los tipos que la tienda sabe dibujar. La vista previa se los avisa al editor
+ * del admin (PuenteDelEditor), que ofrece sólo ésos al agregar un bloque.
+ */
+export const tiposQueDibuja = (components?: BlockComponents): string[] =>
+  Object.entries({ ...BLOCKS, ...components }).flatMap(([tipo, componente]) => (componente ? [tipo] : []));
 
 // Tailwind necesita las clases completas en el código: una por ancho.
 const XS: Record<number, string> = {
@@ -70,29 +86,34 @@ function SinComponente({ block }: { block: NormalizedBlock }) {
 export function PageBlocks({
   page,
   products = [],
+  productsByCategory = {},
   components,
   hero = true,
 }: {
   page: NormalizedPageBlocks;
   /** Los records del `catalog.bySkus` único de la página (lib/content.ts → productsForBlocks). */
   products?: readonly SkuProduct[];
+  /** Los de las categorías que muestra un «Armá tu bloque» (lib/content.ts → categoryProductsForBlocks). */
+  productsByCategory?: ProductsByCategory;
   components?: BlockComponents;
   /** ¿La primera sección de imagen va como hero, debajo del header transparente? */
   hero?: boolean;
 }) {
   const registro = { ...BLOCKS, ...components };
-  // Un carrusel de SKUs sin productos (sin stock, o el endpoint no respondió)
-  // no ocupa lugar; y una sección que queda vacía, tampoco.
-  const sections = page.sections
-    .map((s) => ({
-      ...s,
-      blocks: s.blocks.filter(
-        (b) => b.type !== 'PageBlock::SkuCarousel' || components?.[b.type] || skuCarouselHasProducts(b, products),
-      ),
-    }))
-    .filter((s) => s.blocks.length > 0);
+  // Un carrusel de SKUs sin productos (sin stock, o el endpoint no respondió) y
+  // un «Armá tu bloque» sin nada para mostrar no ocupan lugar; y una sección que
+  // queda vacía, tampoco.
+  const seDibuja = (b: NormalizedBlock) => {
+    if (components?.[b.type]) return true;
+    if (b.type === 'PageBlock::SkuCarousel') return skuCarouselHasProducts(b, products);
+    const canvas = comoCanvas(b);
+    return !canvas || canvasParaDibujar(canvas, { products, productsByCategory }) !== null;
+  };
+  const sections = page.sections.map((s) => ({ ...s, blocks: s.blocks.filter(seDibuja) })).filter((s) => s.blocks.length > 0);
+  const primero = sections[0]?.blocks.length === 1 ? sections[0].blocks[0] : null;
+  const primerCanvas = primero && comoCanvas(primero);
   const conHero =
-    hero && sections[0]?.blocks.length === 1 && sections[0].blocks[0].span.md === 12 && DE_IMAGEN.has(sections[0].blocks[0].type);
+    hero && primero !== null && (primerCanvas ? canvasComoHero(primerCanvas) : primero.span.md === 12 && DE_IMAGEN.has(primero.type));
   return (
     <div className={styles.paginaDeBloques}>
       {sections.map((s, i) => {
@@ -110,7 +131,11 @@ export function PageBlocks({
               const C = registro[b.type];
               return (
                 <div key={b.id} className={`min-w-0 ${XS[b.span.xs] ?? XS[12]} ${MD[b.span.md] ?? MD[12]}`} data-block-id={b.id}>
-                  {C ? <C block={b} priority={b.order === 1} products={products} /> : <SinComponente block={b} />}
+                  {C ? (
+                    <C block={b} priority={b.order === 1} products={products} productsByCategory={productsByCategory} />
+                  ) : (
+                    <SinComponente block={b} />
+                  )}
                 </div>
               );
             })}
