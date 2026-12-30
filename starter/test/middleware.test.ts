@@ -38,6 +38,8 @@ describe('middleware', () => {
     expect(await dibuja('/categorias/pa%C3%B1uelos/pagina/2?orden=nuevos')).toBe('/categorias-con-filtros/pa%C3%B1uelos/2?orden=nuevos');
     for (const u of ['/categorias/jeans', '/categorias/jeans/pagina/2', '/categorias/jeans?utm_source=mail&fbclid=1&_rsc=ab', '/productos/x?color=1', '/buscar?q=x'])
       expect(await dibuja(u), u).toBeNull();
+    const { headers } = await pedir('/categorias/jeans?color=AZUL', 'GET', { host: 'tienda.com:8443' });
+    expect(headers.get('x-middleware-rewrite')).toBe('https://tienda.com:8443/categorias-con-filtros/jeans/1?color=AZUL');
     // La interna no es una dirección: va a la de siempre.
     const r = await pedir('/categorias-con-filtros/jeans/1?color=AZUL');
     expect([r.status, r.headers.get('location')]).toEqual([308, 'https://www.marca.com/categorias/jeans?color=AZUL']);

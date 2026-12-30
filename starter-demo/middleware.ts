@@ -35,7 +35,7 @@ export async function middleware(req: NextRequest): Promise<Response> {
   if (esRutaPropia(pathname)) {
     if (await estaDadaDeBaja(pathname)) return paginaDadaDeBaja();
     const conFiltros = cambiaLaPagina(search) && rutaConFiltros(pathname);
-    return conFiltros ? NextResponse.rewrite(new URL(conFiltros + search, req.url)) : NextResponse.next();
+    return conFiltros ? dibujarCon(req, conFiltros + search) : NextResponse.next();
   }
 
   let r: Redireccion | null;
@@ -49,6 +49,14 @@ export async function middleware(req: NextRequest): Promise<Response> {
   }
   if (!r) return NextResponse.next();
   return r.status === 410 ? paginaDadaDeBaja() : redirigir(req, conMedicion(r.location, search), 301);
+}
+
+/** La dibuja otra ruta de la tienda, sin que cambie la dirección. */
+function dibujarCon(req: NextRequest, ruta: string): Response {
+  const url = new URL(ruta, req.url);
+  // Con otro host sería un pedido hacia afuera, a la misma tienda.
+  url.host = req.headers.get('host') ?? url.host;
+  return NextResponse.rewrite(url);
 }
 
 function seLee(ruta: string): boolean {
