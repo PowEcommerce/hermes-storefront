@@ -54,7 +54,7 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
   // Sólo viene con la app «Productos para regalar» prendida: sin ella no se pide nada.
   const baseParaRegalar = (cart as CarritoParaRegalar).gift_products_base_cents;
   return (
-    <div className="ui-pagina grid gap-10 md:grid-cols-[1fr_380px]">
+    <div className="ui-pagina grid gap-10 md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_380px]">
       <section>
         <GoPersonalCarrito lineas={goPersonalCartLines(cart.items)} />
         <MedirVista evento={medir && gtmViewCartFrom(cart)} />
