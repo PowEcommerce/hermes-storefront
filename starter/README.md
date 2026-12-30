@@ -181,8 +181,10 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   AggregateRating (ficha), ItemList y FAQPage (categoría).
 - **URLs viejas** (las que cargue la marca en la app «Redirecciones» y las de
   un sitio anterior en VTEX): si la ruta no es de la tienda, el middleware pregunta a `v2/redirects/resolve` y responde 301 o 410.
-  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
-  contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
+  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino, **salvo en
+  las landings**: salen de la caché sin leer la URL, así que una despublicada, o
+  que cambió de slug, redirige sin ellos. En un aviso, poné la dirección final.
+  Si Hermes no contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
   nada, salvo la lista de las dadas de baja (410), guardada
   ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
@@ -237,7 +239,12 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
 - **Un solo cliente del SDK** en [`lib/hermes.ts`](./lib/hermes.ts), creado con
   `@hermesecommerce/storefront/next` (cada GET sale con `next: { tags, revalidate }`
   de la spec) y marcado con `import 'server-only'`: el `psk_` no puede llegar
-  al navegador (el build falla si un client component lo importa).
+  al navegador (el build falla si un client component lo importa). Cada lectura
+  espera hasta 6 segundos, cuerpo incluido, y si no llegó es un error. El tope es
+  **por lectura, no por página**: una página que hace varias seguidas puede
+  tardar más. Las escrituras (carrito, checkout) no se cortan. Una dirección que
+  la API no acepta (`/productos/<script>`) es un 404; un 403 por el token o la
+  tienda, un error que se ve en los logs.
 - **Go Personal** (app `gopersonal` del App Store de Hermes). Con la app
   prendida y el client id cargado (`storefront/config` → `gopersonal`, leído en
   [`lib/gopersonal.ts`](./lib/gopersonal.ts)), el layout monta
