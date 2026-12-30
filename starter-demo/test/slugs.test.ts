@@ -43,6 +43,7 @@ vi.mock('../lib/hermes', async () => {
 });
 
 import * as categoria from '../app/categorias/[slug]/page';
+import * as conFiltros from '../app/categorias-con-filtros/[slug]/[n]/page';
 import * as paginaDeCategoria from '../app/categorias/[slug]/pagina/[n]/page';
 import * as info from '../app/info/[path]/page';
 import * as landing from '../app/pages/[slug]/page';
@@ -106,8 +107,8 @@ describe.each(PAGINAS)('%s/[slug]', (base, pagina) => {
 
   it('en mayúsculas no existe y en minúsculas sí: un 308, y ahí termina', async () => {
     m.existen = ['remera-lisa'];
-    const query: Record<string, string> = base === '/pages' ? {} : { color: '3', gclid: 'x' };
-    expect(await destino(pagina, 'Remera-LISA', query)).toBe(`308 ${base}/remera-lisa${base === '/pages' ? '' : '?color=3&gclid=x'}`);
+    const query: Record<string, string> = base === '/productos' ? { color: '3', gclid: 'x' } : {};
+    expect(await destino(pagina, 'Remera-LISA', query)).toBe(`308 ${base}/remera-lisa${base === '/productos' ? '?color=3&gclid=x' : ''}`);
     expect(resolve).not.toHaveBeenCalled();
   });
 
@@ -116,9 +117,10 @@ describe.each(PAGINAS)('%s/[slug]', (base, pagina) => {
     expect(resolve.mock.calls).toEqual([[`${base}/PA%C3%91UELO`]]);
   });
 
-  it('si no existe pero se mudó, va al destino con la medición de la visita', async () => {
+  // Las que se guardan enteras no ven la query: sale sin la medición.
+  it('si no existe pero se mudó, va al destino (la ficha, con la medición de la visita)', async () => {
     resolve.mockReturnValue({ status: 301, location: '/producto/otra?color=1' });
-    expect(await destino(pagina, 'vieja', { gclid: 'x', color: '9' })).toBe(`308 /productos/otra?color=1${base === '/pages' ? '' : '&gclid=x'}`);
+    expect(await destino(pagina, 'vieja', { gclid: 'x', color: '9' })).toBe(`308 /productos/otra?color=1${base === '/productos' ? '&gclid=x' : ''}`);
   });
 
   it('una redirección a sí misma no da vueltas: 404', async () => {
@@ -147,6 +149,8 @@ it('una landing despublicada con destino va ahí, sin que quede para siempre', a
 
 it('una categoría pedida con otras mayúsculas va a su slug real, en la misma página', async () => {
   m.existen = ['Jeans'];
-  expect(await destino(categoria as unknown as Pagina, 'jeans', { orden: 'nuevo' })).toBe('308 /categorias/Jeans?orden=nuevo');
+  expect(await destino(categoria as unknown as Pagina, 'jeans')).toBe('308 /categorias/Jeans');
+  expect(await destino(conFiltros as unknown as Pagina, 'jeans', { orden: 'nuevo', gclid: 'x' }, '1')).toBe('308 /categorias/Jeans?orden=nuevo&gclid=x');
+  expect(await destino(conFiltros as unknown as Pagina, 'jeans', { orden: 'nuevo' }, '2')).toBe('308 /categorias/Jeans/pagina/2?orden=nuevo');
   expect(await destino(paginaDeCategoria as unknown as Pagina, 'JEANS', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
 });

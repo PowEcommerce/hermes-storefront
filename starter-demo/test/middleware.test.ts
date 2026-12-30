@@ -32,6 +32,16 @@ afterEach(() => {
 });
 
 describe('middleware', () => {
+  it('una categoría con filtros u orden la dibuja otra página; sin nada que la cambie, la guardada', async () => {
+    const dibuja = async (u: string) => (await pedir(u)).headers.get('x-middleware-rewrite')?.replace('https://www.marca.com', '') ?? null;
+    expect(await dibuja('/categorias/jeans?color=AZUL&talle=M&gclid=x')).toBe('/categorias-con-filtros/jeans/1?color=AZUL&talle=M&gclid=x');
+    expect(await dibuja('/categorias/pa%C3%B1uelos/pagina/2?orden=nuevos')).toBe('/categorias-con-filtros/pa%C3%B1uelos/2?orden=nuevos');
+    for (const u of ['/categorias/jeans', '/categorias/jeans/pagina/2', '/categorias/jeans?utm_source=mail&fbclid=1&_rsc=ab', '/productos/x?color=1', '/buscar?q=x'])
+      expect(await dibuja(u), u).toBeNull();
+    // La interna no es una dirección: va a la de siempre.
+    const r = await pedir('/categorias-con-filtros/jeans/1?color=AZUL');
+    expect([r.status, r.headers.get('location')]).toEqual([308, 'https://www.marca.com/categorias/jeans?color=AZUL']);
+  });
   it('no corre en lo que atiende el hosting: /checkout, /gtg y la API', async () => {
     const { config } = await import('../middleware');
     const corre = (ruta: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(ruta));

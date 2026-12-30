@@ -19,6 +19,8 @@ describe('urlDefinitiva: una sola URL por página, en un salto', () => {
     ['/categorias/jeans/pagina/03', '/categorias/jeans/pagina/3'],
     ['/categorias/jeans/pagina/1?color=AZUL', '/categorias/jeans?color=AZUL'],
     ['/categorias/mujer/jeans', '/categorias/jeans'],
+    ['/categorias-con-filtros/jeans/1?color=AZUL', '/categorias/jeans?color=AZUL'],
+    ['/categorias-con-filtros/jeans/3', '/categorias/jeans/pagina/3'],
     // El slug queda como vino: la API distingue mayúsculas, y puede llevar acentos o espacios.
     ['/producto/Remera-Lisa?color=3', '/productos/Remera-Lisa?color=3'],
     ['/producto/pa%C3%B1uelo%20', '/productos/pa%C3%B1uelo%20'],

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { ORDENES, elegidos, type Faceta, type Orden } from '@/lib/catalog';
 import { PanelDeFiltros } from './PanelDeFiltros';
@@ -45,9 +45,9 @@ export function Toolbar({
     <section className={styles.toolbar}>
       <div className={styles.franja}>
         <div className={styles.izquierda}>
-          <Suspense fallback={null}>
-            <PanelDeFiltros activos={aplicados.length}>{children}</PanelDeFiltros>
-          </Suspense>
+          <PanelDeFiltros activos={aplicados.length} url={hrefCon(base, searchParams, () => {})}>
+            {children}
+          </PanelDeFiltros>
         </div>
         <div className={styles.derecha}>
           <span className={styles.contador}>

@@ -8,6 +8,10 @@
   ya creada: `@hermesecommerce/storefront` 0.8 y, del template,
   `open-next.config.ts`, el header de `RUTAS_IGUALES_PARA_TODOS`
   (`lib/security-headers.ts`) y `components/MarcaDeFalla.tsx` en el layout.
+- **Las categorías y `/info` son estáticas** (ISR), como la home y las landings: se
+  arman en la primera visita y se renuevan con la purga. Las direcciones, el
+  canonical y los filtros sin JavaScript no cambian: con filtros u orden en la URL,
+  el middleware se la da a `app/categorias-con-filtros`, que la arma en cada visita.
 
 ## 0.9.0
 

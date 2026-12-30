@@ -1,4 +1,4 @@
-// Dos cosas, antes de que Next elija la página:
+// Tres cosas, antes de que Next elija la página:
 //
 //  1. Una sola URL por página: plural, sin barra final y con la paginación en la
 //     ruta. Un 308 en un solo salto (lib/urls.ts).
@@ -6,14 +6,16 @@
 //     se pregunta a Hermes a dónde va y se responde 301 o 410; si Hermes no
 //     contesta, 503 (nunca un 404 de más). En las páginas de la tienda no se
 //     consulta nada, salvo la lista de las dadas de baja (lib/bajas.ts).
+//  3. Una categoría con filtros u orden la dibuja otra página, sin que cambie la
+//     dirección: así la de sin filtros sale guardada.
 //
 // Es `middleware.ts` y no `proxy.ts` a propósito: el runtime edge es el que
 // soporta OpenNext en Cloudflare (`proxy.ts` corre en Node, experimental ahí).
 import { NextResponse, type NextRequest } from 'next/server';
 import { ipDeLaVisita } from '@/lib/api-directa';
 import { estaDadaDeBaja } from '@/lib/bajas';
-import { conCacheDelBorde, conMedicion, pedirRedireccion, urlAConsultar, type Redireccion } from '@/lib/redirecciones';
-import { esRuido, esRutaPropia, urlDefinitiva } from '@/lib/urls';
+import { cambiaLaPagina, conCacheDelBorde, conMedicion, pedirRedireccion, urlAConsultar, type Redireccion } from '@/lib/redirecciones';
+import { esRuido, esRutaPropia, rutaConFiltros, urlDefinitiva } from '@/lib/urls';
 
 export const config = {
   // `/gtg` la atiende el hosting de Hermes (Google Tag Gateway), no la tienda.
@@ -30,7 +32,11 @@ export async function middleware(req: NextRequest): Promise<Response> {
   const definitiva = urlDefinitiva(pathname, search);
   if (definitiva) return redirigir(req, definitiva, 308);
   if (esRuido(pathname)) return NextResponse.next();
-  if (esRutaPropia(pathname)) return (await estaDadaDeBaja(pathname)) ? paginaDadaDeBaja() : NextResponse.next();
+  if (esRutaPropia(pathname)) {
+    if (await estaDadaDeBaja(pathname)) return paginaDadaDeBaja();
+    const conFiltros = cambiaLaPagina(search) && rutaConFiltros(pathname);
+    return conFiltros ? NextResponse.rewrite(new URL(conFiltros + search, req.url)) : NextResponse.next();
+  }
 
   let r: Redireccion | null;
   try {

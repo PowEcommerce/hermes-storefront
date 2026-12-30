@@ -92,8 +92,8 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 |---|---|---|
 | `/` | Los **page blocks** de la home (`content.home()`); si la marca no tiene ninguno, banner de la marca + destacados (`catalog.products`) | estático + ISR (tags `home-page-blocks`, `products`…) |
 | `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | ISR: se arma en la primera visita (tags `landings`, `landing-<slug>`). Despublicada con destino, redirige ahí |
-| `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | dinámico, datos cacheados por tags |
-| `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | dinámico, datos cacheados por tags |
+| `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | ISR (tag `static-content-<path>`) |
+| `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | ISR (tags `products`, `category-<slug>`). Con filtros u orden en la URL la dibuja `app/categorias-con-filtros` en cada visita, sin cambiar la dirección ([`middleware.ts`](./middleware.ts)) |
 | `/productos/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
 | `/buscar?q=` | Búsqueda. Con la app **buscador inteligente** prendida: `catalog.search` (sinónimos, corrección, reglas y redirecciones del backoffice) y medición de búsquedas, clics, carrito y compras; sin la app, la búsqueda del listado (`catalog.products({ q })`) | dinámico |
 | `/carrito` | Líneas con +/−/quitar, cupón, totales, envío gratis, **Finalizar compra** | sin caché |
@@ -296,7 +296,8 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   backoffice, Hermes llama a `/api/hermes/revalidate` y se purgan esos tags.
   Carrito, cuenta y checkout nunca se cachean.
   En el hosting de Hermes, `hermesCache()` ([`open-next.config.ts`](./open-next.config.ts))
-  guarda además las páginas estáticas (la home, las landings): se sirven sin
+  guarda además las páginas estáticas (la home, las landings, las categorías sin
+  filtros, `/info`): se sirven sin
   rearmarlas y, cuando llega una purga, se muestra la copia anterior mientras se
   arma la nueva. La ficha lee la URL (el color): de ésa el hosting guarda una
   copia por URL durante un minuto (`RUTAS_IGUALES_PARA_TODOS` en
