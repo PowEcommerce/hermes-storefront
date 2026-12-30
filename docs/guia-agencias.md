@@ -206,7 +206,9 @@ hermes domains remove www.mitienda.com
   `https://www.mitienda.com/checkout/...` (el despacho de Pow manda
   `/checkout`, `/checkout/*` y `/rails-api/v2/{cart,checkout,geo,users}` al
   checkout; tu tienda no puede usar esos paths: poné el carrito en otra
-  ruta, p. ej. `/carrito`). Las sesiones de checkout de la marca abren ahí
+  ruta, p. ej. `/carrito`). La excepción es `/rails-api/v2/cart/recover`, el
+  link «Recuperar carrito» de los mails: lo atiende tu tienda, y los templates
+  ya lo traen. Las sesiones de checkout de la marca abren ahí
   (`https://www.mitienda.com/checkout/s/cs_…`) en cuanto el dominio queda
   activo.
 - `--checkout-subdomain` suma además `checkout.mitienda.com` (opt-in, para un
@@ -218,6 +220,10 @@ hermes domains remove www.mitienda.com
   del certificado. El DNS puede tardar de minutos a unas horas. `--wait`
   espera (hasta 15 min, `--timeout <s>`) y muestra cada paso; si no,
   `hermes domains list` cuando quieras.
+- **Antes de salir**, cargá el dominio definitivo:
+  `hermes env set CANONICAL_HOST=https://www.mitienda.com` y volvé a correr
+  `hermes deploy`. Los templates lo usan en el canonical, el sitemap y los datos
+  estructurados; sin él, las páginas salen sin canonical.
 - El TXT `_cf-custom-hostname` es **opcional**: sólo si tu dominio hoy apunta
   a otro sitio y querés achicar el corte. Cargalo antes de cambiar el CNAME:
   el dominio queda verificado de antemano y, al cambiar el CNAME, sólo falta

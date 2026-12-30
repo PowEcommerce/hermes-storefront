@@ -8,9 +8,9 @@ const nextConfig: NextConfig = {
   // La raíz es esta carpeta (evita que Next adivine otra si hay lockfiles más arriba).
   turbopack: { root: __dirname },
   // nosniff, Referrer-Policy, X-Frame-Options y la CSP (en Report-Only por
-  // defecto): ver lib/security-headers.ts y el README. La vista previa del
-  // editor de inicio (/home/preview) lleva los suyos: embebible sólo desde el
-  // admin de Hermes.
+  // defecto): ver lib/security-headers.ts y el README. Las vistas previas
+  // de los editores (/home/preview y /categoria/preview) llevan los suyos:
+  // embebibles sólo desde el admin de Hermes.
   async headers() {
     return reglasDeHeaders();
   },

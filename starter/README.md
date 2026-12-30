@@ -82,6 +82,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | `HERMES_PRIVATE_TOKEN` | `psk_…`, **sólo servidor**: leer el estado del pago en `/checkout/vuelta` |
 | `HERMES_REVALIDATE_SECRET` | `whsec_…` del webhook `storefront/revalidate` (purga de caché) |
 | `HERMES_BRAND_HOSTS` (opcional) | dominios del sitio actual de la marca, separados por coma (`www.mimarca.com.ar,mimarca.com.ar`): los links de los bloques del backoffice que apuntan ahí se abren dentro de esta tienda |
+| `CANONICAL_HOST` (recomendada) | el dominio definitivo (`https://www.mimarca.com.ar`), para el canonical, Open Graph, JSON-LD, `robots.txt` y sitemaps. Cargala **antes de la salida** con `hermes env set` (el `.env` no llega a la tienda publicada): la dirección provisoria ya apunta a él. Sin ella se usa `SITE_URL`; sin ninguna, las páginas salen **sin canonical** y lo avisan el log (`hermes logs`) y la primera línea de `/robots.txt`. Una dirección `*.hermescdn.app` se ignora |
 | `SITE_URL` (opcional) | URL pública (https) para el `return_url`/`cancel_url` del checkout; si no está, se arma con el host del pedido. En local no se usa (ver *Checkout hosteado*) |
 | `HERMES_CSP_IMG_HOSTS`, `HERMES_CSP_CONNECT_HOSTS`, `HERMES_CSP_ENFORCE` (opcionales) | hosts extra de la CSP y pasarla de Report-Only a obligatoria (ver *Headers de seguridad*). Se leen en el build |
 
@@ -91,10 +92,13 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 |---|---|---|
 | `/` | Los **page blocks** de la home (`content.home()`); si la marca no tiene ninguno, banner de la marca + destacados (`catalog.products`) | estático + ISR (tags `home-page-blocks`, `products`…) |
 | `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | prerender de las publicadas + ISR (tags `landings`, `landing-<slug>`) |
-| `/categoria/[slug]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL | dinámico, datos cacheados por tags |
-| `/producto/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
+| `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | dinámico, datos cacheados por tags |
+| `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | dinámico, datos cacheados por tags |
+| `/productos/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
 | `/buscar?q=` | Búsqueda. Con la app **buscador inteligente** prendida: `catalog.search` (sinónimos, corrección, reglas y redirecciones del backoffice) y medición de búsquedas, clics, carrito y compras; sin la app, la búsqueda del listado (`catalog.products({ q })`) | dinámico |
 | `/carrito` | Líneas con +/−/quitar, cupón, totales, envío gratis, **Finalizar compra** | sin caché |
+| `/carrito/armar?items=501:1,502:2` | Link que arma el carrito (mails, WhatsApp, CRM); también `?skus=ABC-1:1` (ver *Links al carrito*) | sin caché |
+| `/rails-api/v2/cart/recover?r=…`, `/ordenes/:id/recuperar?r=…` | Links de recuperar un carrito abandonado o un pedido sin pagar: siguen en `/carrito/recuperar` | sin caché |
 | `/checkout/vuelta` | Estado real del pago con el `psk_` (éxito / pendiente / fallido) | sin caché |
 | `/cuenta`, `/cuenta/ingresar`, `/cuenta/registro` | Login, registro, logout y mis pedidos | sin caché |
 | `/api/hermes/revalidate` | Webhook `storefront/revalidate` (`createRevalidateRoute`) | — |
@@ -103,6 +107,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app) | — |
 | `/api/hermes/search-events` | Medición del buscador inteligente: reenvía los eventos a Hermes con la IP del comprador (`createSearchEventsRoute`) | — |
 | `/gp-firebase.js` | Service worker de push de Go Personal (con el push prendido en la app; si no, 404) | dinámico |
+| `/robots.txt`, `/sitemap.xml` (índice), `/sitemap_categorias.xml`, `/sitemap_productos.xml`, `/sitemap_informacion.xml` | Para los buscadores (ver *SEO*) | dinámico |
 
 ### Page blocks (home y landings)
 
@@ -110,10 +115,10 @@ Lo que la marca arma en el backoffice (Contenido → Home / Landings) se dibuja
 con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 
 - **Tipos soportados:** `Banner`, `BannerButton`, `RichText`, `Carousel`,
-  `SkuCarousel` (con solapas), `Video` (mp4 o YouTube/Vimeo) y `Canvas`
-  («Armá tu bloque»). Un tipo sin componente no se dibuja; en
+  `SkuCarousel` (con solapas), `Video` (mp4 o YouTube/Vimeo), `Canvas`
+  («Armá tu bloque») y `ShopTheLook`. Un tipo sin componente no se dibuja; en
   desarrollo aparece un recuadro punteado y un `console.warn`. Para sumar o
-  pisar uno: `<PageBlocks components={{ 'PageBlock::ShopTheLook': MiShop }} />`.
+  pisar uno: `<PageBlocks components={{ 'PageBlock::KitlookCarousel': MiKit }} />`.
 - **Layout:** cada sección es una fila de una grilla de 12 columnas; el ancho
   de cada bloque sale de `bootstrap_class {xs, md}` (`normalizePageBlocks` del SDK).
 - **«Armá tu bloque»** (`PageBlock::Canvas`): de 1 a 8 slides con títulos,
@@ -127,11 +132,19 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   completa está arriba de todo en
   [`Canvas.module.css`](./components/blocks/canvas/Canvas.module.css). El JS y el
   CSS del bloque se bajan sólo en las páginas que lo tienen.
-- **Productos de los bloques:** se juntan los SKUs de TODOS los `SkuCarousel` y
-  `Canvas` de la página en un solo `catalog.bySkus()` (tag `products`) y cada
+- **Shop the Look** (`PageBlock::ShopTheLook`): fotos de looks con un punto sobre
+  cada prenda, que abre su ficha con el nombre y el precio del catálogo. La que
+  el catálogo no devuelve (por ejemplo, porque se quedó sin stock) no dibuja su
+  punto. Las reglas están en [`lib/shop-the-look.ts`](./lib/shop-the-look.ts) y el
+  dibujo en [`ShopTheLookBlock.tsx`](./components/blocks/ShopTheLookBlock.tsx).
+- **Productos de los bloques:** se juntan los SKUs de TODOS los `SkuCarousel`,
+  `Canvas` y `ShopTheLook` de la página en un solo `catalog.bySkus()` (tag `products`) y cada
   bloque se queda con los suyos ([`lib/content.ts`](./lib/content.ts)). Si un
   `Canvas` muestra una categoría, se suma un pedido por cada categoría distinta
   de la página. Las tarjetas son las mismas de la PLP.
+- **Fotos:** cada una reserva su lugar con las medidas del archivo, la de compu y
+  la de celular por separado, así la página no salta cuando llegan. Se las pide
+  al CDN [`lib/medidas.ts`](./lib/medidas.ts); si no contesta, la foto sale igual.
 - **RichText:** el HTML del backoffice se **sanitiza en el servidor**
   ([`lib/sanitize.ts`](./lib/sanitize.ts), `sanitize-html` con lista blanca:
   sin `<script>`, `on*`, `style`; iframes sólo de YouTube/Vimeo).
@@ -140,13 +153,8 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   Sólo el primer bloque carga con prioridad; el resto, lazy.
 - **Links:** `resolveHref` ([`lib/links.ts`](./lib/links.ts)) pasa los links
   absolutos al dominio de la marca (`HERMES_BRAND_HOSTS`) a rutas de la
-  tienda, agrega `https://` a los que vienen sin esquema y lleva
-  `/categorias/x` → `/categoria/x`, `/productos/x` → `/producto/x`. Además,
-  `next.config.ts` tiene **rewrites** de `/categorias/:slug` y
-  `/productos/:slug/*` a las rutas de la tienda, así cualquier link viejo (de
-  un mail, de Google) también anda. Si preferís las URLs de la marca,
-  renombrá las carpetas `app/categoria` → `app/categorias` y
-  `app/producto` → `app/productos` y cambiá `ROUTES` en `lib/links.ts`.
+  tienda y agrega `https://` a los que vienen sin esquema. Las rutas salen
+  siempre de `ROUTES`: no escribas `/productos/…` a mano.
 - **Caché:** home con tag `home-page-blocks` (60 s), landings con `landings`
   + `landing-<slug>`; Hermes los purga al guardar y `/api/hermes/revalidate`
   los recibe como cualquier otro tag.
@@ -154,6 +162,36 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   home armada con su nombre, destacados y categorías. En `hermes dev` lleva
   un aviso («Esta es la home de ejemplo: cargá la tuya desde el admin
   (Contenido › Página de inicio)»); en producción, no.
+
+### SEO
+
+- **Una URL por página** ([`lib/urls.ts`](./lib/urls.ts), [`middleware.ts`](./middleware.ts)):
+  plural, minúsculas, sin barra final y con la paginación en la ruta
+  (`/categorias/jeans/pagina/2`). Cualquier otra forma (`/producto/x`,
+  `/categorias/JEANS`, `?page=2`, `/pagina/1`) va con un 308 a la definitiva,
+  en un solo salto.
+- **Canonical, título, descripción y Open Graph** ([`lib/seo.ts`](./lib/seo.ts)):
+  toda página indexable los arma con `metadatos()`. Los filtros, el orden,
+  `?color=` y la medición van a la URL limpia; cada página del listado, a sí
+  misma. Una categoría vacía responde 200 con `noindex` y sale del sitemap.
+- **JSON-LD** ([`lib/jsonld.ts`](./lib/jsonld.ts)), en el HTML del server:
+  Organization y WebSite (home), BreadcrumbList, Product con Offer y
+  AggregateRating (ficha), ItemList y FAQPage (categoría).
+- **URLs viejas** (las que cargue la marca en la app «Redirecciones» y las de
+  un sitio anterior en VTEX): si la ruta no es de la tienda, el middleware pregunta a `v2/redirects/resolve` y responde 301 o 410.
+  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
+  contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
+  respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
+  nada, salvo la lista de las dadas de baja (410), una vez cada 5 minutos
+  ([`lib/bajas.ts`](./lib/bajas.ts)). **Si agregás una página en `app/`, sumala a `PROPIAS`** en
+  `lib/urls.ts` (hay un test que lo controla).
+- **Las rutas van en plural** porque así las arma Hermes en los mails, los feeds
+  de productos, los avisos de stock, el buscador y las redirecciones: con otras,
+  cada uno de esos links daría un salto de más. No las renombres. La excepción es
+  `/categoria/preview`, que es la dirección que abre el editor.
+- **Dirección provisoria**: el `noindex` lo pone el hosting en
+  `*.hermescdn.app` y se va solo con el dominio propio. No pongas
+  `Disallow: /` en el robots.
 
 ### Vista previa del editor de inicio (`/home/preview`)
 
@@ -176,10 +214,17 @@ bloques que la home (`PageBlocks`) para ese `pb_type` (`Main Store`,
   `BLOCKS` de `PageBlocks.tsx`: si sumás un tipo ahí, se avisa solo. Si lo
   pasás por `components`, pasáselo también a `<PageBlocks>` y a
   `tiposQueDibuja()` en la página de la vista previa.
-- Es la **única ruta embebible**, y sólo desde `https://hermes.pow.la` y
-  `https://admin.pow.la` (ver abajo).
+- Es embebible sólo desde `https://hermes.pow.la` y `https://admin.pow.la` (ver
+  abajo). La única otra es la del editor de categorías.
 
-Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
+El **editor de categorías** abre
+`<tu tienda>/categoria/preview?category_preview_token=…`
+([`app/categoria/preview/page.tsx`](./app/categoria/preview/page.tsx)): la
+categoría entera con el borrador del diseño, con las mismas reglas. Ahí los
+bloques se nombran por su lugar en la lista (`blockIndex`), porque los que
+todavía no se guardaron no tienen id.
+
+Si movés la home o las categorías, mantené estas dos rutas: son las que abre el admin.
 
 ### Cómo está armado
 
@@ -232,6 +277,16 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
   `AddToCart` y compra en `/checkout/vuelta`). Apagada: `/buscar` con la
   búsqueda del listado y el header de siempre. Sin los eventos, el reporte
   de búsquedas del admin queda vacío.
+- **Links al carrito** ([`lib/carrito-por-link.ts`](./lib/carrito-por-link.ts)).
+  `/carrito/armar` suma productos al carrito de quien lo abre: `items` lleva
+  `id de variante:cantidad` y `skus` lleva `SKU:cantidad`, separados por
+  comas. Entrar no toca el carrito (los antivirus de mail y las vistas previas
+  de WhatsApp abren los links): lo pide el navegador, una vez, y reemplaza la
+  página por `/carrito` con los `utm_*` y los ids de campaña del link. Abrirlo
+  dos veces no duplica. Lo que no se pudo agregar se avisa en el carrito
+  ([`lib/aviso-de-carrito.ts`](./lib/aviso-de-carrito.ts)). Los links de
+  recuperar llevan un token firmado (`r`): pasa a una cookie de 10 minutos
+  para que no llegue a Google Tag Manager, y sin él no se copia nada.
 - **Caché e ISR.** Los datos del catálogo se cachean con los tags de Hermes
   (`product-<slug>`, `category-<slug>`, `products`, `settings`…) y el TTL de
   la spec como red de seguridad (60 s / 1 h). Cuando algo cambia en el
@@ -284,7 +339,7 @@ Si renombrás o movés la home, mantené esta ruta: es la URL que usa el admin.
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `X-Frame-Options: SAMEORIGIN` (la tienda no se deja embeber en un iframe
-  ajeno), salvo en `/home/preview`: ahí no va, y en su lugar sale una
+  ajeno), salvo en `/home/preview` y `/categoria/preview`: ahí no va, y en su lugar sale una
   `Content-Security-Policy: frame-ancestors 'self' https://hermes.pow.la
   https://admin.pow.la` **obligatoria** (aunque el resto de la CSP siga en
   Report-Only), para que sólo el admin de Hermes la pueda embeber
@@ -322,7 +377,7 @@ sin CSP.
 
 Checkout propio (se usa el hosteado de la marca), direcciones y perfil del
 comprador, login con Google o por código, wishlist, alta de reseñas, home
-armada desde el backoffice (`/v2/home` / landings), multi-idioma, sitemap.
+armada desde el backoffice (`/v2/home` / landings), multi-idioma.
 Todo está en el SDK (`hermes.account.*`, `hermes.reviews.*`, `hermes.api.GET(...)`)
 y en la [guía para agencias](https://github.com/PowEcommerce/hermes-storefront/blob/main/docs/guia-agencias.md).
 
