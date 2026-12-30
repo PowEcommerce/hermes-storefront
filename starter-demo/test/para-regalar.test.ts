@@ -237,6 +237,20 @@ describe('el dibujo', () => {
     expect(tres).not.toMatch(/aria-label="Sumar uno"[^>]*disabled=""/);
   });
 
+  it('el ítem gratis de una promoción va con la cantidad fija: no se cambia ni se saca', () => {
+    for (const conLaApp of [{}, { gift_promo_price_cents: null, gift_product: false, gift_max_quantity: null }]) {
+      const h = html(createElement(CartLine, { line: linea(-7, 19, { title: 'Medias', price: '$ 0', price_cents: 0, promotion_gift: true, ...conLaApp }) }));
+      expect(h).toContain('Medias');
+      expect(h).toMatch(/Cantidad: (<!-- -->)?1</);
+      expect(h).not.toMatch(/<button|Quitar|Sumar uno|Restar uno/);
+    }
+    // Las demás, sí; y en el bloque, el mismo producto se ofrece como no agregado.
+    expect(html(createElement(CartLine, { line: compra })).match(/<button/g)).toHaveLength(3);
+    const h = bloque([compra, linea(-7, 19, { price: '$ 0', price_cents: 0, promotion_gift: true })], 6000000);
+    expect(h).toContain('aria-label="Agregar Tote"');
+    expect(h).not.toContain('Quitar Tote');
+  });
+
   it('una línea común queda como siempre', () => {
     expect(html(createElement(CartLine, { line: compra }))).not.toMatch(/unidad|Gratis/);
     for (const cambios of [{}, { gift_promo_price_cents: null }, { promotion_gift: true }]) {

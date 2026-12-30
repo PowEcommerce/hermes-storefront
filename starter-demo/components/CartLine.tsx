@@ -36,28 +36,33 @@ export function CartLine({ line }: { line: Linea & LineaParaRegalar }) {
       <div className="flex flex-1 flex-col gap-1 text-sm">
         <p className="font-medium">{line.title}</p>
         {line.properties.length > 0 && <p className="text-muted-fg">{line.properties.join(' · ')}</p>}
-        <div className="mt-auto flex items-center gap-3">
-          <div className="flex items-center rounded-brand border border-border">
-            <button type="button" aria-label="Restar uno" className="h-8 w-8" disabled={pending} onClick={() => cambiar(line.quantity - 1)}>
-              −
-            </button>
-            <span className="w-8 text-center" aria-live="polite">
-              {line.quantity}
-            </span>
-            <button
-              type="button"
-              aria-label="Sumar uno"
-              className="h-8 w-8 disabled:opacity-30"
-              disabled={pending || line.quantity >= line.stock || enElTope}
-              onClick={() => cambiar(line.quantity + 1)}
-            >
-              +
+        {line.promotion_gift ? (
+          // Lo suma y lo saca sola una promoción «Ítem gratis»: la API no deja cambiarlo.
+          <p className="mt-auto text-muted-fg">Cantidad: {line.quantity}</p>
+        ) : (
+          <div className="mt-auto flex items-center gap-3">
+            <div className="flex items-center rounded-brand border border-border">
+              <button type="button" aria-label="Restar uno" className="h-8 w-8" disabled={pending} onClick={() => cambiar(line.quantity - 1)}>
+                −
+              </button>
+              <span className="w-8 text-center" aria-live="polite">
+                {line.quantity}
+              </span>
+              <button
+                type="button"
+                aria-label="Sumar uno"
+                className="h-8 w-8 disabled:opacity-30"
+                disabled={pending || line.quantity >= line.stock || enElTope}
+                onClick={() => cambiar(line.quantity + 1)}
+              >
+                +
+              </button>
+            </div>
+            <button type="button" className="text-muted-fg underline" disabled={pending} onClick={() => cambiar(0)}>
+              Quitar
             </button>
           </div>
-          <button type="button" className="text-muted-fg underline" disabled={pending} onClick={() => cambiar(0)}>
-            Quitar
-          </button>
-        </div>
+        )}
         {enElTope && <p className="text-xs text-muted-fg">{textoDelTope(tope)}</p>}
         {error && <p className="text-danger">{error}</p>}
       </div>
