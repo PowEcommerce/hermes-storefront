@@ -370,12 +370,13 @@ const { records } = await pow.catalog.bySkus(collectPageSkus(blocks));
 | Método | Endpoint |
 |---|---|
 | `cart.get(cartToken?)` | `GET /api/v2/cart` (vacío si no hay token o venció) |
-| `cart.addLine(cartToken \| null, { variant_id, quantity?, include_cart? })` → `{ data, cartToken }` | `POST /api/v2/cart/add` |
+| `cart.addLine(cartToken \| null, { variant_id, quantity?, include_cart?, gift_product? })` → `{ data, cartToken }` | `POST /api/v2/cart/add` |
 | `cart.updateLine(cartToken, lineId, quantity)` | `PATCH /api/v2/cart/items/{id}` |
 | `cart.removeLine(cartToken, lineId)` | `DELETE /api/v2/cart/items/{id}` |
 | `cart.applyCoupon(cartToken, code)` / `cart.removeCoupon(cartToken)` | `POST /api/v2/cart/apply_coupon` · `/remove_coupon` |
 | `cart.applyPromotion(cartToken, promotionId)` | `POST /api/v2/cart/apply_promotion` |
 | `cart.recommended(cartToken?)` | `GET /api/v2/cart/recommended` |
+| `cart.giftProducts(cartToken?)` | `GET /api/v2/cart/gift_products` (app «Productos para regalar»: sólo si el carrito trae `gift_products_base_cents`; se agregan con `gift_product: true`) |
 
 ### `account` (comprador: `X-Customer-Token` / `X-Customer-Refresh`)
 Los métodos de login devuelven `{ data, session }`, con

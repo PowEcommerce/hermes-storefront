@@ -514,6 +514,37 @@ paths:
       summary: Elegir una promoción
       tags:
         - Carrito
+  /api/v2/cart/gift_products:
+    get:
+      description: >-
+        Los productos que la tienda ofrece «para regalar» en el carrito y en el checkout (app
+        «Productos para regalar en carrito»), en el orden que eligió. Pedilo sólo si el carrito trae
+        `gift_products_base_cents`; sin la app, `products` viene vacío. Cada uno se agrega con `POST
+        v2/cart/add` y `gift_product: true`. Un producto sin stock o desactivado no viene, salvo que
+        ya esté en el carrito: ahí viene con `stock: 0`.
+      operationId: Cart_productosParaRegalar
+      parameters:
+        - name: X-Cart-Token
+          in: header
+          description: >-
+            Token del carrito (`crt_…`). Vuelve en el header de respuesta `X-Cart-Token` cuando el
+            primer "agregar" crea el carrito.
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarritoProductosParaRegalar'
+      security:
+        - storefront_token: []
+        - client_id: []
+      summary: Productos para regalar
+      tags:
+        - Carrito
   /api/v2/cart/items/{id}:
     patch:
       description: Setea la cantidad (mínimo 1; se recorta al tope de stock). Devuelve el carrito.
@@ -7018,6 +7049,13 @@ components:
           description: Aviso de envío (HTML).
         promotions:
           $ref: '#/components/schemas/CarritoPromociones'
+        gift_products_base_cents:
+          type: integer
+          description: >-
+            Sólo con la app «Productos para regalar» andando: lo que se compara con el `min_cents`
+            de cada producto. Son los demás productos con su promoción y su cupón, sin envío, sin
+            los de regalar y sin gift cards. Si no está la clave, no hay que pedir
+            `v2/cart/gift_products`.
       required:
         - order_id
         - currency
@@ -7087,6 +7125,12 @@ components:
         include_cart:
           type: boolean
           description: Si es true, la respuesta trae el carrito completo.
+        gift_product:
+          type: boolean
+          description: >-
+            La variante se agrega desde un bloque de «Productos para regalar»: la línea lleva el
+            tope de cantidad de la app. Sin esto (o desde la ficha) es una compra común, sin ese
+            tope.
       required:
         - variant_id
     CarritoError:
@@ -7105,6 +7149,17 @@ components:
         error:
           type: string
           example: Entry not found
+        code:
+          type: string
+          description: >-
+            Al agregar, por qué no entró. Con un producto para regalar (`gift_product`):
+            `gift_product_limit` (más unidades de las que admite el pedido) o
+            `gift_product_unavailable` (ya no se vende). El `message` de los dos se puede mostrar
+            tal cual.
+          example: gift_product_limit
+        max_quantity:
+          type: integer
+          description: 'Sólo con `gift_product_limit`: cuántas admite.'
     CarritoGa4Item:
       type: object
       properties:
@@ -7207,6 +7262,35 @@ components:
         stock:
           type: integer
           description: Tope de unidades que se pueden pedir de esta variante.
+        gift_card:
+          type: boolean
+          description: El producto es una gift card.
+        promotion_gift:
+          type: boolean
+          description: >-
+            Sólo en el regalo de una promoción «Ítem gratis» (viene en `true`; en las demás líneas
+            no está): 1 unidad que la promoción descuenta entera. Su `id` es negativo;
+            `PATCH`/`DELETE` sobre él no lo cambian (sale solo cuando la promoción deja de aplicar).
+        gift_promo_price_cents:
+          type:
+            - integer
+            - 'null'
+          description: >-
+            Sólo con la app «Productos para regalar»: UNA unidad de esta línea sale a este precio (0
+            = sin cargo) y las demás al normal; `price` y `price_cents` ya lo tienen aplicado. Hay a
+            lo sumo una en todo el carrito; null en las demás líneas.
+        gift_product:
+          type: boolean
+          description: >-
+            Sólo con la app «Productos para regalar»: la línea se agregó con `gift_product: true` y
+            lleva su tope de cantidad.
+        gift_max_quantity:
+          type:
+            - integer
+            - 'null'
+          description: >-
+            Sólo con la app «Productos para regalar»: cuántas unidades admite la línea. null si no
+            tiene tope propio (sólo el stock).
         ga4_item:
           $ref: '#/components/schemas/CarritoGa4Item'
       required:
@@ -7223,6 +7307,7 @@ components:
         - has_special_price
         - regular_price
         - stock
+        - gift_card
         - ga4_item
     CarritoMensaje:
       type: object
@@ -7239,6 +7324,98 @@ components:
       required:
         - success
         - message
+    CarritoProductosParaRegalar:
+      type: object
+      properties:
+        title:
+          type: string
+          description: El título del bloque. Vacío sin la app.
+          example: ¿Es para regalar?
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              variant_id:
+                type: integer
+              item_id:
+                type: integer
+              slug:
+                type:
+                  - string
+                  - 'null'
+              title:
+                type:
+                  - string
+                  - 'null'
+              tagline:
+                type: string
+                description: La bajada que cargó la tienda. Puede venir vacía.
+              images:
+                type: array
+                items:
+                  type: string
+                description: URLs de las fotos.
+              description:
+                type: string
+                description: La descripción del producto en HTML, limpia (sin scripts, estilos ni imágenes).
+              price_cents:
+                type: integer
+                description: El precio vigente, en centavos.
+              price_without_tax_cents:
+                type: integer
+                description: Sin IVA (÷ 1,21), en centavos.
+              stock:
+                type: integer
+                description: >-
+                  Cuántas se pueden vender. 0 = ya no está disponible (viene sólo si está en el
+                  carrito).
+              quantity:
+                type: string
+                description: >-
+                  `one`: una por pedido. `free`: hasta una por cada producto de la compra que no es
+                  para regalar.
+                example: one
+              show_in_cart:
+                type: boolean
+              show_in_dropdown:
+                type: boolean
+              show_in_shipping:
+                type: boolean
+              min_cents:
+                type:
+                  - integer
+                  - 'null'
+                description: >-
+                  Desde qué monto (`gift_products_base_cents`) vale `promo_price_cents`. null si no
+                  tiene precio promocional.
+              promo_price_cents:
+                type:
+                  - integer
+                  - 'null'
+                description: >-
+                  El precio promocional de UNA unidad por pedido; 0 = sin cargo. Lo aplica el
+                  carrito (`gift_promo_price_cents`): entre varias, a la que más ahorra.
+            required:
+              - variant_id
+              - item_id
+              - slug
+              - title
+              - tagline
+              - images
+              - description
+              - price_cents
+              - price_without_tax_cents
+              - stock
+              - quantity
+              - show_in_cart
+              - show_in_dropdown
+              - show_in_shipping
+              - min_cents
+              - promo_price_cents
+      required:
+        - title
+        - products
     CarritoPromociones:
       type: object
       description: '"Elegí tu promoción": `selectable: false` si no aplica; si no, las opciones y la elegida.'

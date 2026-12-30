@@ -78,6 +78,9 @@ export type Cart = Schema<'Carrito'>;
 export type CartLine = Schema<'CarritoLinea'>;
 export type CartAddResult = Schema<'CarritoAgregado'>;
 export type CartMessage = Schema<'CarritoMensaje'>;
+/** App «Productos para regalar en carrito» (`cart.giftProducts`). */
+export type CartGiftProducts = Schema<'CarritoProductosParaRegalar'>;
+export type CartGiftProduct = CartGiftProducts['products'][number];
 export type CheckoutSession = Schema<'CheckoutSession'>;
 export type CheckoutSessionCreated = Schema<'CheckoutSessionCreada'>;
 export type CheckoutSessionCreateInput = Schema<'CheckoutSessionCrear'>;

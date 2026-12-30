@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/cart/gift_products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Productos para regalar
+         * @description Los productos que la tienda ofrece «para regalar» en el carrito y en el checkout (app «Productos para regalar en carrito»), en el orden que eligió. Pedilo sólo si el carrito trae `gift_products_base_cents`; sin la app, `products` viene vacío. Cada uno se agrega con `POST v2/cart/add` y `gift_product: true`. Un producto sin stock o desactivado no viene, salvo que ya esté en el carrito: ahí viene con `stock: 0`.
+         */
+        get: operations["Cart_productosParaRegalar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/cart/items/{id}": {
         parameters: {
             query?: never;
@@ -2780,6 +2800,8 @@ export interface components {
             /** @description Aviso de envío (HTML). */
             shipping_message: string | null;
             promotions: components["schemas"]["CarritoPromociones"];
+            /** @description Sólo con la app «Productos para regalar» andando: lo que se compara con el `min_cents` de cada producto. Son los demás productos con su promoción y su cupón, sin envío, sin los de regalar y sin gift cards. Si no está la clave, no hay que pedir `v2/cart/gift_products`. */
+            gift_products_base_cents?: number;
         };
         CarritoAgregado: {
             /** @enum {boolean} */
@@ -2804,6 +2826,8 @@ export interface components {
             quantity?: number;
             /** @description Si es true, la respuesta trae el carrito completo. */
             include_cart?: boolean;
+            /** @description La variante se agrega desde un bloque de «Productos para regalar»: la línea lleva el tope de cantidad de la app. Sin esto (o desde la ficha) es una compra común, sin ese tope. */
+            gift_product?: boolean;
         };
         /** @description Error del carrito: `{ "success": false, "message": "…" }` (agregar, cupones, promociones) o `{ "error": "…" }` (líneas). */
         CarritoError: {
@@ -2813,6 +2837,13 @@ export interface components {
             message?: string;
             /** @example Entry not found */
             error?: string;
+            /**
+             * @description Al agregar, por qué no entró. Con un producto para regalar (`gift_product`): `gift_product_limit` (más unidades de las que admite el pedido) o `gift_product_unavailable` (ya no se vende). El `message` de los dos se puede mostrar tal cual.
+             * @example gift_product_limit
+             */
+            code?: string;
+            /** @description Sólo con `gift_product_limit`: cuántas admite. */
+            max_quantity?: number;
         };
         /** @description Ítem con la forma de GA4 (dataLayer). */
         CarritoGa4Item: {
@@ -2863,6 +2894,16 @@ export interface components {
             regular_price: string | null;
             /** @description Tope de unidades que se pueden pedir de esta variante. */
             stock: number;
+            /** @description El producto es una gift card. */
+            gift_card: boolean;
+            /** @description Sólo en el regalo de una promoción «Ítem gratis» (viene en `true`; en las demás líneas no está): 1 unidad que la promoción descuenta entera. Su `id` es negativo; `PATCH`/`DELETE` sobre él no lo cambian (sale solo cuando la promoción deja de aplicar). */
+            promotion_gift?: boolean;
+            /** @description Sólo con la app «Productos para regalar»: UNA unidad de esta línea sale a este precio (0 = sin cargo) y las demás al normal; `price` y `price_cents` ya lo tienen aplicado. Hay a lo sumo una en todo el carrito; null en las demás líneas. */
+            gift_promo_price_cents?: number | null;
+            /** @description Sólo con la app «Productos para regalar»: la línea se agregó con `gift_product: true` y lleva su tope de cantidad. */
+            gift_product?: boolean;
+            /** @description Sólo con la app «Productos para regalar»: cuántas unidades admite la línea. null si no tiene tope propio (sólo el stock). */
+            gift_max_quantity?: number | null;
             ga4_item: components["schemas"]["CarritoGa4Item"];
         };
         CarritoMensaje: {
@@ -2871,6 +2912,43 @@ export interface components {
             message: string;
             /** @description Sólo en apply_coupon: `coupon` | `offline_promotion`. */
             type?: string;
+        };
+        CarritoProductosParaRegalar: {
+            /**
+             * @description El título del bloque. Vacío sin la app.
+             * @example ¿Es para regalar?
+             */
+            title: string;
+            products: {
+                variant_id: number;
+                item_id: number;
+                slug: string | null;
+                title: string | null;
+                /** @description La bajada que cargó la tienda. Puede venir vacía. */
+                tagline: string;
+                /** @description URLs de las fotos. */
+                images: string[];
+                /** @description La descripción del producto en HTML, limpia (sin scripts, estilos ni imágenes). */
+                description: string;
+                /** @description El precio vigente, en centavos. */
+                price_cents: number;
+                /** @description Sin IVA (÷ 1,21), en centavos. */
+                price_without_tax_cents: number;
+                /** @description Cuántas se pueden vender. 0 = ya no está disponible (viene sólo si está en el carrito). */
+                stock: number;
+                /**
+                 * @description `one`: una por pedido. `free`: hasta una por cada producto de la compra que no es para regalar.
+                 * @example one
+                 */
+                quantity: string;
+                show_in_cart: boolean;
+                show_in_dropdown: boolean;
+                show_in_shipping: boolean;
+                /** @description Desde qué monto (`gift_products_base_cents`) vale `promo_price_cents`. null si no tiene precio promocional. */
+                min_cents: number | null;
+                /** @description El precio promocional de UNA unidad por pedido; 0 = sin cargo. Lo aplica el carrito (`gift_promo_price_cents`): entre varias, a la que más ahorra. */
+                promo_price_cents: number | null;
+            }[];
         };
         /** @description "Elegí tu promoción": `selectable: false` si no aplica; si no, las opciones y la elegida. */
         CarritoPromociones: {
@@ -6211,6 +6289,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CarritoError"];
+                };
+            };
+        };
+    };
+    Cart_productosParaRegalar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token del carrito (`crt_…`). Vuelve en el header de respuesta `X-Cart-Token` cuando el primer "agregar" crea el carrito. */
+                "X-Cart-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarritoProductosParaRegalar"];
                 };
             };
         };

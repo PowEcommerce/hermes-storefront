@@ -115,6 +115,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | `/api/hermes/revalidate` | Webhook `storefront/revalidate` (`createRevalidateRoute`) | — |
 | `/api/cuenta/refresh` | Renueva la sesión del comprador (refresh rotativo) | — |
 | `/api/carrito/resumen` | Cantidad para el badge del header | — |
+| `/api/carrito/regalos` | Los «Productos para regalar» del carrito (`null` sin la app) | — |
 | `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app) | — |
 | `/api/hermes/search-events` | Medición del buscador inteligente: reenvía los eventos a Hermes con la IP del comprador (`createSearchEventsRoute`) | — |
 | `/gp-firebase.js` | Service worker de push de Go Personal (con el push prendido en la app; si no, 404) | dinámico |
@@ -199,6 +200,9 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
   minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).
+- **Avisos a una landing**: sale de la caché sin leer la URL, así que una
+  despublicada, o que cambió de slug, redirige **sin** `gclid` ni `utm_*` y la
+  visita queda sin campaña. En un aviso, poné siempre la dirección final.
 - **Las rutas van en plural** porque así las arma Hermes en los mails, los feeds
   de productos, los avisos de stock, el buscador y las redirecciones: con otras,
   cada uno de esos links daría un salto de más. No las renombres. La excepción es
@@ -248,7 +252,12 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
 - **Un solo cliente del SDK** en [`lib/hermes.ts`](./lib/hermes.ts), creado con
   `@hermesecommerce/storefront/next` (cada GET sale con `next: { tags, revalidate }`
   de la spec) y marcado con `import 'server-only'`: el `psk_` no puede llegar
-  al navegador (el build falla si un client component lo importa).
+  al navegador (el build falla si un client component lo importa). Cada lectura
+  espera hasta 6 segundos, cuerpo incluido, y si no llegó es un error. El tope es
+  **por lectura, no por página**: una página que hace varias seguidas puede
+  tardar más. Las escrituras (carrito, checkout) no se cortan. Una dirección que
+  la API no acepta (`/productos/<script>`) es un 404; un 403 por el token o la
+  tienda, un error que se ve en los logs.
 - **Go Personal** (app `gopersonal` del App Store de Hermes). Con la app
   prendida y el client id cargado (`storefront/config` → `gopersonal`, leído en
   [`lib/gopersonal.ts`](./lib/gopersonal.ts)), el layout monta
@@ -301,6 +310,18 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   ([`lib/aviso-de-carrito.ts`](./lib/aviso-de-carrito.ts)). Los links de
   recuperar llevan un token firmado (`r`): pasa a una cookie de 10 minutos
   para que no llegue a Google Tag Manager, y sin él no se copia nada.
+- **Productos para regalar** (app `productos-para-regalar-carrito` del App
+  Store de Hermes). Hasta 3 productos que la marca ofrece debajo del carrito
+  (una caja, una bolsa), con «Ver detalle» y, si lo cargó, un precio promocional
+  desde un monto de compra. El carrito trae `gift_products_base_cents` sólo con
+  la app prendida: sin esa clave no se pide nada y el carrito es el de siempre.
+  Con ella, el navegador los pide a
+  [`/api/carrito/regalos`](./app/api/carrito/regalos/route.ts) con el carrito ya
+  a la vista; si tarda o falla, el bloque no aparece. Los importes, el tope de
+  cantidad y los totales son los de la API
+  ([`lib/para-regalar.ts`](./lib/para-regalar.ts) sólo decide qué mostrar). El
+  bloque está en [`components/para-regalar/`](./components/para-regalar/). En el
+  paso de envío los ofrece el checkout hosteado.
 - **Caché e ISR.** Los datos del catálogo se cachean con los tags de Hermes
   (`product-<slug>`, `category-<slug>`, `products`, `settings`…) y el TTL de
   la spec como red de seguridad (60 s / 1 h). Cuando algo cambia en el
