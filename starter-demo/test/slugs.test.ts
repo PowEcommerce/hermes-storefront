@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: vi.fn(), cookies: vi.fn() }));
 vi.mock('../lib/brand', () => ({ getBrand: async () => ({ name: 'Marca', logo: null }) }));
-const m = vi.hoisted(() => ({ existen: [] as string[], pedidos: [] as string[], caida: false }));
+const m = vi.hoisted(() => ({ existen: [] as string[], pedidos: [] as string[], caida: false, destino: null as string | null }));
 vi.mock('../lib/hermes', async () => {
   const { HermesApiError: Falla } = await import('@hermesecommerce/storefront');
   const falla = (status: number) => new Falla({ status, message: 'x', request: { method: 'GET', path: '/x' } });
@@ -21,7 +21,7 @@ vi.mock('../lib/hermes', async () => {
     hermes: {
       config: { get: async () => ({}) },
       content: {
-        landing: async (s: string) => ((await buscar(s)) ? { slug: s, title: s, page_blocks: [] } : null),
+        landing: async (s: string) => (m.destino ? { redirect: { to: m.destino, permanent: false } } : (await buscar(s)) ? { slug: s, title: s, page_blocks: [] } : null),
         staticContent: async (s: string) => ((await buscar(s)) ? { path: s, title: s, html_content: '' } : null),
       },
       catalog: {
@@ -75,7 +75,7 @@ const destino = async (p: Pagina, param: string, query?: Record<string, string>,
 const resolve = vi.fn<(url: string) => unknown>();
 
 beforeEach(() => {
-  Object.assign(m, { existen: [], pedidos: [], caida: false });
+  Object.assign(m, { existen: [], pedidos: [], caida: false, destino: null });
   resolve.mockReset().mockReturnValue(null);
   vi.stubEnv('CANONICAL_HOST', 'https://www.marca.com');
   vi.stubGlobal('fetch', async (u: string, init: RequestInit) => {
@@ -138,6 +138,11 @@ describe.each(PAGINAS)('%s/[slug]', (base, pagina) => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     expect(await destino(pagina, 'vieja')).toContain('503');
   });
+});
+
+it('una landing despublicada con destino va ahí, sin que quede para siempre', async () => {
+  m.destino = '/categorias/sale';
+  expect(await destino(landing as unknown as Pagina, 'cyber')).toBe('307 /categorias/sale');
 });
 
 it('una categoría pedida con otras mayúsculas va a su slug real, en la misma página', async () => {
