@@ -823,6 +823,7 @@ cachees nada del carrito, la cuenta ni el checkout.
 | Sacar | `DELETE /api/v2/cart/items/{id}` |
 | Cupón | `POST /api/v2/cart/apply_coupon` `{ "code": "…" }` · `POST /api/v2/cart/remove_coupon` |
 | Recomendados | `GET /api/v2/cart/recommended` |
+| Productos para regalar (si el carrito trae `gift_products_base_cents`) | `GET /api/v2/cart/gift_products`; se agregan con `"gift_product": true` |
 
 ```bash
 curl -s "$POW/v2/cart" -H "X-Storefront-Token: $PST" -H "X-Cart-Token: $CRT"

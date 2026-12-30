@@ -138,10 +138,28 @@ describe.each(PAGINAS)('%s/[slug]', (base, pagina) => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('con un espacio de más, va a la misma dirección sin él', async () => {
+    m.existen = ['remera'];
+    expect(await destino(pagina, 'remera%20')).toBe(`308 ${base}/remera`);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('una dirección que el firewall de la API no acepta, si no existe, es un 404', async () => {
+    vi.stubGlobal('fetch', async () => new Response('<html>403 Forbidden</html>', { status: 403, headers: { 'content-type': 'text/html' } }));
+    expect(await destino(pagina, '%3Cscript%3E')).toBe('404');
+    // A una común, está frenando a la tienda entera.
+    expect(await destino(pagina, 'remera')).toContain('403');
+  });
+
   it('si no se pudo saber si se mudó, tampoco es un 404', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     expect(await destino(pagina, 'vieja')).toContain('503');
   });
+});
+
+it('una categoría con un espacio de más va a su slug real en un solo salto', async () => {
+  m.existen = ['Jeans'];
+  expect(await destino(paginaDeCategoria as unknown as Pagina, 'jeans%20', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
 });
 
 it('una landing despublicada con destino va ahí, sin que quede para siempre', async () => {

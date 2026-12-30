@@ -165,6 +165,34 @@ describe('middleware', () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 
+  it('si la lista falla después de una buena, sigue valiendo la última', async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      bajas = () => Response.json({ paths: ['/productos/chau'] });
+      expect((await pedir('/productos/chau')).status).toBe(410);
+      bajas = () => new Response('', { status: 500 });
+      for (let i = 1; i <= 3; i++) {
+        vi.setSystemTime(i * 301_000);
+        expect((await pedir('/productos/chau')).status).toBe(410);
+        expect((await pedir('/productos/otra')).headers.get('x-middleware-next')).toBe('1');
+      }
+      expect(api).toHaveBeenCalledTimes(4); // La buena y un reintento por vez.
+      // Cuando vuelve, vale la nueva.
+      bajas = () => Response.json({ paths: [] });
+      vi.setSystemTime(4 * 301_000);
+      expect((await pedir('/productos/chau')).headers.get('x-middleware-next')).toBe('1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('una dirección que el firewall de la API no acepta es un 404; un bloqueo a la tienda, no', async () => {
+    const html = { 'content-type': 'text/html' };
+    responder(() => new Response('<html>403</html>', { status: 403, headers: html }));
+    for (const u of ['/..%2f..%2fetc/passwd', '/.env', '/buscar-%3Cscript%3E']) expect((await pedir(u)).headers.get('x-middleware-next'), u).toBe('1');
+    for (const u of ['/remera/p', '/vieja.html?map=c,b', '/jean-(h)/p', '/remera-%C2%B490', '/vieja?q=%3Cb%3E']) expect((await pedir(u)).status, u).toBe(503);
+  });
+
   it('manda la IP del visitante sólo con el token privado', async () => {
     const ip = { 'cf-connecting-ip': '200.1.2.3', 'x-visitor-ip': '6.6.6.6' };
     await pedir('/a', 'GET', ip);

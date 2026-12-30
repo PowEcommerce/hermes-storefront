@@ -1,0 +1,398 @@
+/* «Productos para regalar» en el carrito y su «Ver detalle». Todo sale de los
+   tokens del kit (app/globals.css). En la lista manda el ancho del BLOQUE
+   (container query): al lado del resumen queda angosto aun en compu. */
+
+.bloque,
+.espera {
+  margin-top: 32px;
+  border: 1px solid var(--ui-gris-700);
+  border-radius: var(--ui-radio);
+}
+
+.bloque {
+  container-type: inline-size;
+  padding: 16px;
+}
+
+.espera {
+  min-height: 200px;
+  background: var(--ui-gris-100);
+}
+
+.aclaracion,
+.bajada,
+.nota,
+.tope,
+.volanta {
+  color: var(--ui-tinta-2);
+}
+
+.aclaracion,
+.tope,
+.volanta {
+  font: var(--ui-t-chico);
+}
+
+.aclaracion {
+  margin-top: 4px;
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 16px 0;
+}
+
+.fila + .fila {
+  border-top: 1px solid var(--ui-gris-700);
+}
+
+.fila:last-child {
+  padding-bottom: 0;
+}
+
+.foto {
+  width: 80px;
+  aspect-ratio: 5 / 7;
+  border-radius: var(--ui-radio);
+  background: var(--ui-fondo-foto);
+  overflow: hidden;
+}
+
+.foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.datos {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nombre {
+  font: var(--ui-t-cuerpo-m);
+}
+
+.bajada {
+  margin-top: 2px;
+  font: var(--ui-t-cuerpo);
+  font-size: 14px;
+}
+
+/* 44 de alto para el dedo, sin separar los renglones. */
+.verDetalle {
+  position: relative;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.verDetalle::after {
+  position: absolute;
+  inset: -11px -8px;
+  content: '';
+}
+
+.verDetalle:focus-visible,
+.cerrar:focus-visible,
+.flechas button:focus-visible {
+  outline: 2px solid var(--ui-negro);
+  outline-offset: 2px;
+}
+
+.precio {
+  margin-top: 8px;
+  font: var(--ui-t-cuerpo-m);
+}
+
+.tachado,
+.nota {
+  font-weight: 400;
+}
+
+.tachado {
+  color: var(--ui-tinta-2);
+}
+
+.nota {
+  font-size: 14px;
+}
+
+.aviso {
+  margin-top: 6px;
+  font: var(--ui-t-chico);
+  font-size: 14px;
+  color: var(--ui-tinta-2);
+}
+
+.alcanzado {
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: var(--ui-radio);
+  background: color-mix(in srgb, var(--ui-ok) 16%, var(--ui-blanco));
+  color: var(--ui-negro);
+}
+
+.error {
+  grid-column: 1 / -1;
+  font: var(--ui-t-chico);
+  font-size: 14px;
+  color: var(--ui-error);
+}
+
+.error:not(:empty) {
+  margin-top: 8px;
+}
+
+/* ---- Agregar o quitar -------------------------------------------------- */
+.accionCelda {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+
+.accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.agregado {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--ui-t-cuerpo-m);
+  font-size: 14px;
+}
+
+.agregado:empty {
+  display: none;
+}
+
+.controles {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cantidad {
+  width: 64px;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-negro);
+  border-radius: var(--ui-radio);
+  background: var(--ui-blanco);
+  color: var(--ui-negro);
+  font: var(--ui-t-cuerpo);
+}
+
+.cantidad:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ui-negro);
+  outline: none;
+}
+
+.accion .boton {
+  min-width: 124px;
+  height: 44px;
+}
+
+.accionPrincipal .controles,
+.accionPrincipal .boton {
+  flex: 1;
+}
+
+@container (min-width: 560px) {
+  .fila {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+  }
+
+  .accionCelda {
+    grid-column: 3;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  .accionCelda .accion {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+/* ---- «Ver detalle» ----------------------------------------------------- */
+.detalle {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  background: var(--ui-blanco);
+  color: var(--ui-negro);
+  overflow: hidden;
+}
+
+.detalle[open] {
+  animation: subir var(--ui-mov-hover) var(--ui-ease-salida);
+}
+
+.detalle::backdrop {
+  background: var(--ui-velo);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.caja {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+}
+
+.cerrar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ui-blanco);
+  cursor: pointer;
+}
+
+/* Se desliza esto; el botón de agregar queda siempre a la vista. */
+.cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fotos {
+  position: relative;
+}
+
+.tira {
+  display: flex;
+  background: var(--ui-fondo-foto);
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.tira::-webkit-scrollbar {
+  display: none;
+}
+
+.tira img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 44dvh;
+  object-fit: contain;
+  scroll-snap-align: start;
+}
+
+.flechas {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  border-radius: var(--ui-radio);
+  background: var(--ui-blanco);
+  font: var(--ui-t-chico);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.flechas button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.info {
+  padding: 16px var(--ui-sangria-mobile);
+  overflow-wrap: anywhere;
+}
+
+.descripcion {
+  margin-top: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ui-gris-700);
+  font: var(--ui-t-cuerpo);
+}
+
+.pie {
+  padding: 12px var(--ui-sangria-mobile) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--ui-gris-700);
+}
+
+.pie .error {
+  margin: 0 0 8px;
+}
+
+@media (min-width: 768px) {
+  .detalle {
+    width: min(960px, calc(100vw - 48px));
+    margin: auto;
+    border-radius: var(--ui-radio);
+  }
+
+  .caja {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: min(600px, calc(100dvh - 48px));
+  }
+
+  .caja:not(:has(.fotos)) {
+    grid-template-columns: 0 minmax(0, 1fr);
+    height: auto;
+  }
+
+  /* Las fotos ocupan el alto; a la derecha se desliza la información. */
+  .cuerpo {
+    display: contents;
+  }
+
+  .fotos {
+    grid-row: 1 / 3;
+    min-height: 0;
+  }
+
+  .tira,
+  .tira img {
+    height: 100%;
+  }
+
+  .info {
+    grid-column: 2;
+    padding: 24px;
+    padding-top: 56px;
+    overflow-y: auto;
+  }
+
+  .pie {
+    grid-column: 2;
+    padding: 16px 24px;
+  }
+}

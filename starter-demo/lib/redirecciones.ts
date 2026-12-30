@@ -4,7 +4,7 @@
 //   - en el middleware, para las rutas que la tienda no tiene (/slug/p);
 //   - en la página, para un producto o una categoría que no existe más.
 // Sin `server-only`: lo usa el middleware (edge).
-import { pedirALaApi } from './api-directa';
+import { direccionRechazada, pedirALaApi } from './api-directa';
 import { rutaSegura } from './urls';
 
 export const TAG_REDIRECCIONES = 'redirects';
@@ -22,18 +22,22 @@ export const TTL_SEGUNDOS = 300;
  * la tienda junta (sólo se cree con el token privado).
  */
 export async function pedirRedireccion(url: string, init: RequestInit = {}, visitante?: string | null): Promise<Redireccion | null> {
-  return leerRedireccion(await pedir(`resolve?url=${encodeURIComponent(url)}`, init, visitante));
+  const res = await pedir(`resolve?url=${encodeURIComponent(url)}`, init, visitante);
+  // Lo que hay que mirar es la dirección visitada, que acá viaja en un parámetro.
+  return direccionRechazada(res, url) ? null : leerRedireccion(await leer(res, 'resolve'));
 }
 
 export async function pedirBajas(): Promise<string[]> {
-  const { paths } = (await pedir('gone', { cache: 'no-store' })) as { paths?: unknown };
+  const { paths } = (await leer(await pedir('gone', { cache: 'no-store' }), 'gone')) as { paths?: unknown };
   if (!Array.isArray(paths)) throw new Error('redirects/gone → respuesta sin `paths`');
   return paths.filter((p): p is string => typeof p === 'string');
 }
 
-async function pedir(ruta: string, init: RequestInit, ip?: string | null): Promise<unknown> {
-  const res = await pedirALaApi(`redirects/${ruta}`, init, { ip, timeoutMs: TIMEOUT_MS });
-  if (!res.ok) throw new Error(`redirects/${ruta.split('?')[0]} → ${res.status}`);
+const pedir = (ruta: string, init: RequestInit, ip?: string | null) =>
+  pedirALaApi(`redirects/${ruta}`, init, { ip, timeoutMs: TIMEOUT_MS });
+
+async function leer(res: Response, que: string): Promise<unknown> {
+  if (!res.ok) throw new Error(`redirects/${que} → ${res.status}`);
   return res.json();
 }
 
@@ -100,3 +104,6 @@ export function conMedicion(location: string, search: string): string {
   const q = [propia, extra.toString()].filter(Boolean).join('&');
   return q ? `${ruta}?${q}` : ruta;
 }
+
+/** ¿Este parámetro es de medición, o lo suma solo otro sistema? No es un filtro ni cambia la página. */
+export const esDeMedicion = (clave: string) => MEDICION.test(clave) || DE_MAS.test(clave);

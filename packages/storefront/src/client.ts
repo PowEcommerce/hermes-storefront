@@ -515,6 +515,17 @@ export function createStorefrontClient(opts: StorefrontClientOptions) {
         headers: cartHeader(cartToken),
         options: o,
       }),
+    /**
+     * App «Productos para regalar en carrito»: lo que la tienda ofrece para
+     * regalar. Pedilo sólo si el carrito trae `gift_products_base_cents`, y
+     * agregalo con `addLine(token, { variant_id, gift_product: true })`.
+     */
+    giftProducts: (cartToken?: string | null, o?: RequestOptions) =>
+      data<Ok<'Cart_productosParaRegalar'>>(
+        'GET',
+        '/api/v2/cart/gift_products',
+        { headers: cartHeader(cartToken), options: o },
+      ),
   };
 
   // -------------------------------------------------------------------------

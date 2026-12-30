@@ -70,6 +70,16 @@ describe('los pedidos del SDK', () => {
     expect(esPasajero(await a(6100, hermes.content.staticContent('x')))).toBe(true);
   });
 
+  it('el tope cubre también el cuerpo: los encabezados solos no alcanzan', async () => {
+    responde = async () => new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"slug":')) }), { status: 200 });
+    const p = hermes.catalog.product('remera');
+    expect(await a(5900, p)).toBe('esperando');
+    expect(esPasajero(await a(200, p))).toBe(true);
+    // Y si se corta por la mitad, igual.
+    responde = async () => new Response(new ReadableStream({ start: (c) => c.error(new Error('corte')) }));
+    expect(esPasajero(await a(0, hermes.catalog.product('remera')))).toBe(true);
+  });
+
   it('no lleva `signal`: con él, la página y sus metadatos harían el mismo pedido dos veces', async () => {
     await a(0, hermes.catalog.product('remera'));
     expect(pedidos[0].init.signal).toBeUndefined();

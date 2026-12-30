@@ -15,6 +15,7 @@ import { getMedicion } from '@/lib/gtm';
 import { listadoJsonLd, migasJsonLd, preguntasJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
 import { irASlugReal, noEncontrada } from '@/lib/no-encontrada';
+import { esDeMedicion } from '@/lib/redirecciones';
 import { sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { rutaDePagina } from '@/lib/urls';
@@ -59,19 +60,34 @@ export async function Plp({ slug, pagina, searchParams: sp, borrador }: { slug: 
     const [products, productsByCategory] = await Promise.all([productsForBlocks(todos), categoryProductsForBlocks(todos)]);
     return { franja, products, productsByCategory };
   });
-  const pedirListado = (claves: string[]) => hermes.catalog.products({ ...queryDeLaUrl(sp, claves), page_number: pagina, category: slug });
+  const pedirListado = (claves: string[], category = slug) =>
+    hermes.catalog.products({ ...queryDeLaUrl(sp, claves), page_number: pagina, category });
   // Sin filtros en la URL, los dos a la vez; con alguno, hay que saber antes cuáles son filtros.
-  const directo = Object.keys(sp).every((k) => RESERVADOS.has(k)) ? pedirListado([]) : null;
+  const directo = Object.keys(sp).every((k) => RESERVADOS.has(k) || esDeMedicion(k)) ? pedirListado([]) : null;
   directo?.catch(() => undefined);
-  const filtros = await hermes.catalog.filters({ category_name: slug }).catch(() => null);
-  const facetas = facetasDe(filtros);
 
+  let facetas: ReturnType<typeof facetasDe>;
   let listado;
   try {
+    const filtros = await hermes.catalog.filters({ category_name: slug }).catch((e: unknown) => {
+      // Sin saber cuáles son filtros se mostraría todo, como si no hubiera elegido nada: es un error.
+      if (!directo) throw e;
+      return null;
+    });
+    facetas = facetasDe(filtros);
     listado = await (directo ?? pedirListado(facetas.map((f) => f.key)));
   } catch (e) {
-    if (esNoEncontrado(e)) return noEncontrada(base, sp);
-    throw e;
+    if (!esNoEncontrado(e)) throw e;
+    // Un link con un espacio de más: la misma categoría, si existe.
+    const recortado = slug.trim();
+    if (recortado && recortado !== slug) {
+      const otro = await pedirListado([], recortado).catch((x: unknown) => {
+        if (esNoEncontrado(x)) return null;
+        throw x;
+      });
+      await irASlugReal(slug, otro?.category?.slug, (s) => rutaDePagina(ROUTES.category(s), pagina), sp);
+    }
+    return noEncontrada(base, sp);
   }
   if (!borrador) await irASlugReal(slug, listado.category?.slug, (s) => rutaDePagina(ROUTES.category(s), pagina), sp);
   const total = paginas(listado.total, listado.items_per_page);
