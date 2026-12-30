@@ -44,6 +44,45 @@ describe('middleware', () => {
     const r = await pedir('/categorias-con-filtros/jeans/1?color=AZUL');
     expect([r.status, r.headers.get('location')]).toEqual([308, 'https://www.marca.com/categorias/jeans?color=AZUL']);
   });
+  it('una categoría que se va a otra dirección conserva la medición: la arma la que lee la query', async () => {
+    const dibuja = async (u: string) => (await pedir(u)).headers.get('x-middleware-rewrite')?.replace('https://www.marca.com', '') ?? null;
+    // Con otras mayúsculas, sin preguntar nada.
+    expect(await dibuja('/categorias/JEANS?utm_source=mail&gclid=1')).toBe('/categorias-con-filtros/JEANS/1?utm_source=mail&gclid=1');
+    expect(consultas()).toHaveLength(0);
+    // Sin medición no hay nada que perder: la guardada, que redirige igual.
+    expect(await dibuja('/categorias/JEANS')).toBeNull();
+    // Mudada: la página comprueba antes que la categoría no exista.
+    responde({ status: 301, location: '/categorias/nueva' });
+    const r = await pedir('/categorias/vieja/pagina/2?gclid=1');
+    expect([r.status, r.headers.get('location')]).toEqual([200, null]);
+    expect(r.headers.get('x-middleware-rewrite')).toBe('https://www.marca.com/categorias-con-filtros/vieja/2?gclid=1');
+    expect(new URL(consultas()[0][0]).searchParams.get('url')).toBe('/categorias/vieja');
+    // Sin medición ni se pregunta; si no se mudó, la guardada.
+    expect(await dibuja('/categorias/vieja')).toBeNull();
+    expect(consultas()).toHaveLength(1);
+    responde(null);
+    expect(await dibuja('/categorias/jeans?utm_source=x')).toBeNull();
+  });
+
+  it('si no se puede saber si se mudó, se muestra igual y no se insiste en cada visita', async () => {
+    const guardado = new Map<string, Response>();
+    vi.stubGlobal('caches', {
+      open: async () => ({
+        match: async (k: Request) => guardado.get(k.url)?.clone(),
+        put: async (k: Request, v: Response) => void guardado.set(k.url, v),
+      }),
+    });
+    responder(() => Promise.reject(new Error('timeout')));
+    for (let i = 0; i < 3; i++) expect((await pedir(`/categorias/jeans?gclid=${i}`)).headers.get('x-middleware-next')).toBe('1');
+    expect(consultas()).toHaveLength(1);
+  });
+
+  it('la misma categoría escrita con otra codificación no deja otra copia guardada', async () => {
+    for (const u of ['/categorias/%6Aeans', '/categorias/je%61ns/pagina/2']) expect((await pedir(u)).headers.get('x-middleware-rewrite'), u).toContain('/categorias-con-filtros/');
+    for (const u of ['/categorias/pa%C3%B1uelos', '/categorias/pa%c3%b1uelos', '/categorias/tops-%26-bodies'])
+      expect((await pedir(u)).headers.get('x-middleware-rewrite'), u).toBeNull();
+  });
+
   it('no corre en lo que atiende el hosting: /checkout, /gtg y la API', async () => {
     const { config } = await import('../middleware');
     const corre = (ruta: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(ruta));

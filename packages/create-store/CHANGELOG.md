@@ -11,7 +11,8 @@
 - **Las categorías y `/info` son estáticas** (ISR), como la home y las landings: se
   arman en la primera visita y se renuevan con la purga. Las direcciones, el
   canonical y los filtros sin JavaScript no cambian: con filtros u orden en la URL,
-  el middleware se la da a `app/categorias-con-filtros`, que la arma en cada visita.
+  el middleware se la da a `app/categorias-con-filtros`, que la arma en cada visita;
+  también si se mudó y la visita trae los parámetros de una campaña, para no perderlos.
 
 ## 0.9.0
 

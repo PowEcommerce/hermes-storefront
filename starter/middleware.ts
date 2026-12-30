@@ -5,17 +5,19 @@
 //  2. Las URLs de un sitio anterior: si la ruta NO es de esta tienda —iba a dar 404—
 //     se pregunta a Hermes a dónde va y se responde 301 o 410; si Hermes no
 //     contesta, 503 (nunca un 404 de más). En las páginas de la tienda no se
-//     consulta nada, salvo la lista de las dadas de baja (lib/bajas.ts).
+//     consulta nada, salvo la lista de las dadas de baja (lib/bajas.ts) y si se mudó
+//     una categoría que trae una campaña.
 //  3. Una categoría con filtros u orden la dibuja otra página, sin que cambie la
-//     dirección: así la de sin filtros sale guardada.
+//     dirección: así la de sin filtros sale guardada. También la que va a
+//     redirigir y trae los parámetros de una campaña, para no perderlos.
 //
 // Es `middleware.ts` y no `proxy.ts` a propósito: el runtime edge es el que
 // soporta OpenNext en Cloudflare (`proxy.ts` corre en Node, experimental ahí).
 import { NextResponse, type NextRequest } from 'next/server';
 import { ipDeLaVisita } from '@/lib/api-directa';
 import { estaDadaDeBaja } from '@/lib/bajas';
-import { cambiaLaPagina, conCacheDelBorde, conMedicion, pedirRedireccion, urlAConsultar, type Redireccion } from '@/lib/redirecciones';
-import { esRuido, esRutaPropia, rutaConFiltros, urlDefinitiva } from '@/lib/urls';
+import { cambiaLaPagina, conCacheDelBorde, conMedicion, pedirRedireccion, tieneMedicion, urlAConsultar, type Redireccion } from '@/lib/redirecciones';
+import { bienCodificada, esRuido, esRutaPropia, rutaConFiltros, slugDe, urlDefinitiva } from '@/lib/urls';
 
 export const config = {
   // `/gtg` la atiende el hosting de Hermes (Google Tag Gateway), no la tienda.
@@ -34,8 +36,10 @@ export async function middleware(req: NextRequest): Promise<Response> {
   if (esRuido(pathname)) return NextResponse.next();
   if (esRutaPropia(pathname)) {
     if (await estaDadaDeBaja(pathname)) return paginaDadaDeBaja();
-    const conFiltros = cambiaLaPagina(search) && rutaConFiltros(pathname);
-    return conFiltros ? dibujarCon(req, conFiltros + search) : NextResponse.next();
+    const laDeCadaVisita = rutaConFiltros(pathname);
+    return laDeCadaVisita && (cambiaLaPagina(search) || !bienCodificada(pathname) || (await perderiaLaMedicion(req)))
+      ? dibujarCon(req, laDeCadaVisita + search)
+      : NextResponse.next();
   }
 
   let r: Redireccion | null;
@@ -49,6 +53,21 @@ export async function middleware(req: NextRequest): Promise<Response> {
   }
   if (!r) return NextResponse.next();
   return r.status === 410 ? paginaDadaDeBaja() : redirigir(req, conMedicion(r.location, search), 301);
+}
+
+/**
+ * La categoría guardada no lee la query: si redirige (se mudó, o se pidió con
+ * otras mayúsculas), lo hace sin los parámetros de campaña de la visita.
+ */
+async function perderiaLaMedicion(req: NextRequest): Promise<boolean> {
+  const { pathname, search } = req.nextUrl;
+  if (!tieneMedicion(search)) return false;
+  const ruta = slugDe(pathname.replace(/\/pagina\/.*/, ''));
+  if (ruta !== ruta.toLowerCase()) return true;
+  const url = urlAConsultar(ruta, '');
+  // Si Hermes no contesta, la categoría se muestra igual y no se insiste.
+  const r = await conCacheDelBorde(url, () => pedirRedireccion(url, { cache: 'no-store' }, ipDeLaVisita(req.headers)).catch(() => null));
+  return r?.status === 301;
 }
 
 /** La dibuja otra ruta de la tienda, sin que cambie la dirección. */

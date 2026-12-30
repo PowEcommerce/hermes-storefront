@@ -192,10 +192,13 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   AggregateRating (ficha), ItemList y FAQPage (categoría).
 - **URLs viejas** (las que cargue la marca en la app «Redirecciones» y las de
   un sitio anterior en VTEX): si la ruta no es de la tienda, el middleware pregunta a `v2/redirects/resolve` y responde 301 o 410.
-  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
+  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino; menos en una
+  landing o una `/info` mudadas o pedidas en mayúsculas: esas páginas se guardan
+  enteras y no leen la query. Si Hermes no
   contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
-  nada, salvo la lista de las dadas de baja (410), guardada
+  nada, salvo una categoría que trae medición (¿se mudó?) y la lista de las
+  dadas de baja (410), guardada
   ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
   minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).

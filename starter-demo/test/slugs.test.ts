@@ -33,7 +33,9 @@ vi.mock('../lib/hermes', async () => {
         products: async ({ category }: { category: string }) => {
           m.pedidos.push(category);
           if (m.caida) throw falla(0);
-          const slug = m.existen.find((x) => x.toLowerCase() === category.toLowerCase());
+          // Como ILIKE: `_` y `%` son comodines.
+          const patron = new RegExp(`^${category.replace(/_/g, '.').replace(/%/g, '.*')}$`, 'i');
+          const slug = m.existen.find((x) => patron.test(x));
           if (!slug) throw falla(404);
           return { items: [], total: 24, items_per_page: 12, category: { slug, name: slug } };
         },
@@ -153,4 +155,6 @@ it('una categoría pedida con otras mayúsculas va a su slug real, en la misma p
   expect(await destino(conFiltros as unknown as Pagina, 'jeans', { orden: 'nuevo', gclid: 'x' }, '1')).toBe('308 /categorias/Jeans?orden=nuevo&gclid=x');
   expect(await destino(conFiltros as unknown as Pagina, 'jeans', { orden: 'nuevo' }, '2')).toBe('308 /categorias/Jeans/pagina/2?orden=nuevo');
   expect(await destino(paginaDeCategoria as unknown as Pagina, 'JEANS', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
+  // La API la encuentra también con comodines: cada uno sería otra copia de la misma página.
+  for (const s of ['J_ans', 'Je%25s']) expect(await destino(categoria as unknown as Pagina, s)).toBe('308 /categorias/Jeans');
 });

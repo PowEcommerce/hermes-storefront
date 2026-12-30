@@ -199,6 +199,50 @@ describe('hermesCache', () => {
     expect(await html('/pages/inventada')).toBe('no está');
   });
 
+  describe('una página que se dio de baja, con dos centros de datos', () => {
+    const con = (status: number) => ({ ...(pagina(`un ${status}`, 'landings', 3600) as object), meta: { status, headers: { 'x-next-cache-tags': 'landings' } } }) as never;
+    let deA: Map<string, Response>;
+    let deB: Map<string, Response>;
+    /** Las dos tienen la 200; se purga, y A la rearma con ese status. */
+    const despublicar = async (status: number) => {
+      await incrementalCache.set('/pages/x', pagina('publicada', 'landings', 3600));
+      deA = colo;
+      deB = new Map([...colo].map(([k, r]) => [k, r.clone()]));
+      masTarde(1_000);
+      await tagCache.writeTags([{ tag: 'landings', stale: Date.now(), expire: Date.now() + 1e12 }]);
+      masTarde(1_000);
+      await incrementalCache.set('/pages/x', con(status));
+    };
+
+    it.each([404, 308])('un %i borra la del hosting: no vuelve en ningún lado', async (status) => {
+      await despublicar(status);
+      expect(paginas.size).toBe(0);
+      // Vence la de A, B todavía tiene la suya, y C nunca la tuvo.
+      masTarde(120_000);
+      deA.clear();
+      for (const c of [deA, deB, new Map<string, Response>()]) {
+        colo = c;
+        expect(await html('/pages/x')).toBeNull();
+      }
+    });
+
+    it('un error no la borra: no se sabe si se dio de baja', async () => {
+      await despublicar(500);
+      expect(await html('/pages/x')).toBe('publicada');
+      pedido = { hermesFalla: true };
+      await incrementalCache.set('/pages/x', con(404));
+      expect(paginas.size).toBe(1);
+      expect(await html('/pages/x')).toBe('publicada');
+    });
+
+    it('sólo vencida por tiempo, la del centro de datos se sigue sirviendo mientras se rearma', async () => {
+      await incrementalCache.set('/pages/x', pagina('v1', 'landings', 60));
+      paginas.clear();
+      masTarde(90_000);
+      expect(await html('/pages/x')).toBe('v1');
+    });
+  });
+
   it('dos instancias: la que no se enteró de la purga no deja lo viejo guardado como nuevo', async () => {
     vi.resetModules();
     const otra = (await import('../src/opennext')).hermesCache();
@@ -292,6 +336,38 @@ describe('el hosting no contesta', () => {
     for (const n of ['leer', 'estados']) hosting[n].mockImplementation(() => new Promise((ok) => setTimeout(() => ok(n === 'leer' ? null : []), 800)));
     expect(await visita(c)).toBeLessThan(2_500);
     expect(await visita(c)).toBeLessThan(100);
+  }, 20_000);
+
+  it('siempre lento (menos de 1 s): a las pocas visitas se da por caído, y vuelve cuando contesta rápido', async () => {
+    vi.useRealTimers();
+    let demora = 600;
+    const lento = () => new Promise((ok) => setTimeout(() => ok(null), demora));
+    hosting.leer.mockImplementation(lento);
+    const ver = async (i: number) => {
+      pedido = {};
+      const t = performance.now();
+      await c.incrementalCache.get(`/pages/${i}`);
+      return performance.now() - t;
+    };
+    for (let i = 0; i < 5; i++) expect(await ver(i)).toBeGreaterThan(500);
+    for (let i = 5; i < 15; i++) expect(await ver(i)).toBeLessThan(100);
+    // La sonda también tiene que volver rápido.
+    const estados = hosting.estados.getMockImplementation()!;
+    hosting.estados.mockImplementation(async (t: string[]) => (await lento(), estados(t)));
+    const ahora = Date.now();
+    const reloj = vi.spyOn(Date, 'now');
+    reloj.mockImplementation(() => performance.now() - t0 + ahora + 11_000);
+    const t0 = performance.now();
+    await ver(20);
+    await esperar();
+    expect(await ver(21)).toBeLessThan(100);
+    demora = 0;
+    reloj.mockImplementation(() => performance.now() - t0 + ahora + 30_000);
+    await ver(22);
+    await esperar();
+    hosting.leer.mockResolvedValue({ texto: JSON.stringify(pagina('volvió')), en: ahora });
+    pedido = {};
+    expect(((await c.incrementalCache.get('/pages/23')) as any)?.value.html).toBe('volvió');
   }, 20_000);
 
   it('guardar no demora la visita', async () => {

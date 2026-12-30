@@ -45,6 +45,13 @@ export function slugDe(param: string): string {
   }
 }
 
+/**
+ * ¿Está escrita como la escribe la tienda? `/categorias/%6Aeans` es la misma
+ * página que `/categorias/jeans`: no puede dejar otra copia guardada.
+ */
+export const bienCodificada = (ruta: string): boolean =>
+  ruta.split('/').every((t) => encodeURIComponent(slugDe(t)) === t.replace(/%[0-9a-f]{2}/gi, (x) => x.toUpperCase()));
+
 /** Un número de página escrito en la URL (1 a 9999), o null. */
 export function numeroDePagina(v: string | null | undefined): number | null {
   if (!v || !/^\d{1,4}$/.test(v)) return null;

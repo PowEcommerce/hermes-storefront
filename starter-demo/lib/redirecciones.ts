@@ -78,6 +78,9 @@ const DE_MAS = /^(skuid|idsku|_rsc)$/i;
 export const cambiaLaPagina = (search: string): boolean =>
   [...new URLSearchParams(search).keys()].some((k) => !MEDICION.test(k) && !DE_MAS.test(k));
 
+/** ¿La visita trae los parámetros de una campaña? */
+export const tieneMedicion = (search: string): boolean => [...new URLSearchParams(search).keys()].some((k) => MEDICION.test(k));
+
 /** La URL que se consulta: sin medición ni skuId, para que la caché sirva. */
 export function urlAConsultar(ruta: string, search: string): string {
   const q = new URLSearchParams(search);

@@ -56,6 +56,9 @@ const TOPE_MS = 1_000;
 const TOPE_POR_VISITA_MS = 2_000;
 /** Para lo que se hace por detrás. */
 const TOPE_POR_DETRAS_MS = 5_000;
+/** Contesta, pero tan lento que conviene armar la página: a las `LENTAS_SEGUIDAS`, es como si no contestara. */
+const LENTO_MS = 500;
+const LENTAS_SEGUIDAS = 5;
 /** Con el hosting caído, cada cuánto se prueba (por detrás) si volvió. */
 const SONDA_MS = 10_000;
 /** Hasta cuándo se cree lo leído de un tag; pasada la mitad se refresca por detrás. */
@@ -65,8 +68,8 @@ const DATO_VENCIDO_S = 600;
 const DIA_S = 86_400;
 /** Una página armada con la API caída se vuelve a intentar enseguida. */
 const REINTENTO_S = 15;
-/** Una dirección que no existe no se guarda en el hosting: se pueden inventar infinitas. */
-const NO_EXISTE_S = 60;
+/** Un 404 o una redirección no se guardan en el hosting: se pueden inventar infinitas direcciones. */
+const SIN_PAGINA_S = 60;
 
 const despues = (p: Promise<unknown>) => {
   const callada = p.catch((e: unknown) => avisar('por detrás', e));
@@ -82,6 +85,7 @@ let apagadaHasta = 0;
 /** El hosting no contestó: igual que apagada, y nadie más lo espera hasta que una sonda diga que volvió. */
 let caida = false;
 let proximaSonda = 0;
+let lentas = 0;
 
 function sinCache(): boolean {
   if (caida && Date.now() >= proximaSonda) {
@@ -89,7 +93,7 @@ function sinCache(): boolean {
     const h = hosting();
     if (h)
       despues(
-        conTope(h.estados([]), TOPE_MS).then((e) => {
+        conTope(h.estados([]), LENTO_MS).then((e) => {
           caida = false;
           if (!e) apagar();
         }),
@@ -103,15 +107,19 @@ function apagar() {
   conocidos.clear();
 }
 
+function darPorCaido() {
+  lentas = 0;
+  if (caida) return;
+  caida = true;
+  proximaSonda = Date.now() + SONDA_MS;
+}
+
 /** Si no contesta, se anota: que esta visita y las que siguen no lo esperen de nuevo. */
 async function vigilar<T>(p: Promise<T>, ms: number): Promise<T> {
   try {
     return await conTope(p, ms);
   } catch (e) {
-    if (e instanceof SinRespuesta && !caida) {
-      caida = true;
-      proximaSonda = Date.now() + SONDA_MS;
-    }
+    if (e instanceof SinRespuesta) darPorCaido();
     throw e;
   }
 }
@@ -124,8 +132,12 @@ async function enLaVisita<T>(p: Promise<T>): Promise<T> {
   // Las que van a la vez se esperan una sola vez.
   if (e.abiertas++ === 0) e.desde = Date.now();
   const llevaba = e.gastado + Date.now() - e.desde;
+  const antes = Date.now();
   try {
-    return await vigilar(p, Math.max(1, Math.min(TOPE_MS, TOPE_POR_VISITA_MS - llevaba)));
+    const r = await vigilar(p, Math.max(1, Math.min(TOPE_MS, TOPE_POR_VISITA_MS - llevaba)));
+    lentas = Date.now() - antes > LENTO_MS ? lentas + 1 : 0;
+    if (lentas >= LENTAS_SEGUIDAS) darPorCaido();
+    return r;
   } finally {
     if (--e.abiertas === 0) e.gastado += Date.now() - e.desde;
   }
@@ -249,19 +261,21 @@ async function alColo(url: string, texto: string, en: number, segundos: number):
   );
 }
 
-async function sigueFresca(c: Copia): Promise<boolean> {
-  const { revalidate } = c.value;
-  if (typeof revalidate === 'number' && Date.now() >= c.lastModified + revalidate * 1000) return false;
-  return !(await algunTag(tagsDe(c.value), (e) => vencido(e, c.lastModified) || viejo(e, c.lastModified)));
-}
+const seVencio = ({ value: { revalidate }, lastModified }: Copia) =>
+  typeof revalidate === 'number' && Date.now() >= lastModified + revalidate * 1000;
+const sePurgo = (c: Copia) =>
+  algunTag(tagsDe(c.value), (e) => vencido(e, c.lastModified) || viejo(e, c.lastModified));
 
 /** La copia del centro de datos; si no está o venció, la del hosting (otro ya la pudo rearmar). */
 async function leerPagina(h: Hosting, key: string): Promise<Copia | null> {
   const { clave, url } = await claveDe(key, 'cache');
   const cerca = await conTope(delColo(url), TOPE_MS).catch(() => null);
-  if (cerca && (await sigueFresca(cerca))) return cerca;
+  const purgada = cerca !== null && (await sePurgo(cerca));
+  if (cerca && !purgada && !seVencio(cerca)) return cerca;
   if (sinCache()) return cerca;
-  const r = await enLaVisita(h.leer(clave)).catch((e: unknown) => (avisar('leer', e), null));
+  const r = await enLaVisita(h.leer(clave)).catch((e: unknown) => (avisar('leer', e), undefined));
+  // Purgada, y el hosting ya no la tiene: se dio de baja desde otro centro de datos.
+  if (r === null && purgada) return null;
   if (!r || (cerca && r.en <= cerca.lastModified)) return cerca;
   despues(alColo(url, r.texto, r.en, DIA_S));
   return comoCopia(r.texto, r.en);
@@ -275,8 +289,7 @@ async function leerDato(key: string): Promise<Copia | null> {
   const { url } = await claveDe(key, 'fetch');
   const c = await conTope(delColo(url), TOPE_MS).catch(() => null);
   if (!c) return null;
-  const purgado = await algunTag(tagsDe(c.value), (e) => vencido(e, c.lastModified) || viejo(e, c.lastModified));
-  return purgado ? null : c;
+  return (await sePurgo(c)) ? null : c;
 }
 
 async function guardar(h: Hosting, key: string, value: Valor, tipo: Tipo, en: number, falla: boolean): Promise<void> {
@@ -286,7 +299,14 @@ async function guardar(h: Hosting, key: string, value: Valor, tipo: Tipo, en: nu
     return alColo(url, JSON.stringify(value), en, vida);
   }
   const { clave, url } = await claveDe(key, 'cache');
-  if (value.meta?.status === 404) return alColo(url, JSON.stringify(value), en, NO_EXISTE_S);
+  const status = value.meta?.status ?? 200;
+  if (status !== 200) {
+    // Con un error no se sabe si la página se dio de baja: queda la que había.
+    if (falla || status >= 500) return;
+    // La que se guardó cuando existía no puede volver.
+    await h.borrar(clave);
+    return alColo(url, JSON.stringify(value), en, SIN_PAGINA_S);
+  }
   let pagina = value;
   if (falla) {
     // La API falló mientras se armaba: puede faltarle algo. Si hay una
