@@ -13,6 +13,15 @@
   canonical y los filtros sin JavaScript no cambian: con filtros u orden en la URL,
   el middleware se la da a `app/categorias-con-filtros`, que la arma en cada visita;
   también si se mudó y la visita trae los parámetros de una campaña, para no perderlos.
+- **Productos para regalar** en el carrito: con la app prendida, ofrece los que
+  cargó la marca (`lib/para-regalar.ts`). El ítem gratis de una promoción se ve con
+  la cantidad fija, sin −/+ ni «Quitar».
+- Los **6 segundos** de cada lectura cubren también el cuerpo de la respuesta, no
+  sólo el comienzo.
+- Si no se pudo saber qué filtros tiene una categoría, la página da error en vez de
+  mostrar todos los productos como si no se hubiera filtrado.
+- Una dirección de producto que la API rechaza (`/productos/<script>`) es un 404, y
+  un espacio de más en la de una categoría redirige a la buena.
 
 ## 0.9.0
 
