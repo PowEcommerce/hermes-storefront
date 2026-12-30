@@ -16,7 +16,7 @@ import { getBrand } from '@/lib/brand';
 import { migasDeProducto } from '@/lib/categorias';
 import { migasJsonLd, productoJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
-import { noEncontrada } from '@/lib/no-encontrada';
+import { noEncontrada, probarEnMinusculas } from '@/lib/no-encontrada';
 import { conRenglonesPropios, sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
@@ -26,24 +26,30 @@ import { ProductCard } from '@/components/ProductCard';
 import { FilaDeProductos } from '@/components/blocks/FilaDeProductos';
 import { Galeria } from '@/components/producto/Galeria';
 import { solapasDe } from '@/lib/solapas';
+import { slugDe } from '@/lib/urls';
 import styles from '@/components/producto/Producto.module.css';
 
-async function producto(slug: string, sp: Awaited<PageProps<'/productos/[slug]'>['searchParams']>) {
-  try {
-    return await hermes.catalog.product(slug);
-  } catch (e) {
-    if (esNoEncontrado(e)) return noEncontrada(ROUTES.product(slug), sp);
+/** null = no existe; cualquier otra falla se tira. */
+const buscar = (slug: string) =>
+  hermes.catalog.product(slug).catch((e: unknown) => {
+    if (esNoEncontrado(e)) return null;
     throw e;
-  }
+  });
+
+async function producto(slug: string, sp: Awaited<PageProps<'/productos/[slug]'>['searchParams']>) {
+  const p = await buscar(slug);
+  if (p) return p;
+  await probarEnMinusculas(slug, async (s) => Boolean(await buscar(s)), ROUTES.product, sp);
+  return noEncontrada(ROUTES.product(slug), sp);
 }
 
 export async function generateMetadata({ params }: PageProps<'/productos/[slug]'>): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = slugDe((await params).slug);
   // El 404 lo resuelve la página (así se renderiza app/not-found en el server).
   const p = await hermes.catalog.product(slug).catch(() => null);
   if (!p) return { title: slug };
   return metadatos({
-    ruta: ROUTES.product(slug),
+    ruta: ROUTES.product(p.slug || slug),
     titulo: p.meta_title || p.title || slug,
     descripcion: p.meta_description || textoPlano(p.brief_description || p.description),
     imagen: p.pictures?.[0],
@@ -58,15 +64,16 @@ type Talle = Omit<TalleUI, 'precio'> & { precio: Precio | null };
 const precioVisibleDe = (p: Precio | null) => (p ? precioVisible(p) : null);
 
 export default async function ProductoPage({ params, searchParams }: PageProps<'/productos/[slug]'>) {
-  const { slug } = await params;
+  const pedido = slugDe((await params).slug);
   const sp = await searchParams;
-  const p = await producto(slug, sp);
+  const p = await producto(pedido, sp);
+  const slug = p.slug || pedido;
   const id = p.id ?? slug;
 
   // Color: la propiedad principal. El elegido viene en ?color=<option_id>.
   const colores = p.main_property?.type === 'Color' ? p.main_property.available_options : [];
-  const pedido = Number(sp.color);
-  const colorId = colores.some((c) => c.id === pedido) ? pedido : (p.main_property?.option_id ?? null);
+  const elegido = Number(sp.color);
+  const colorId = colores.some((c) => c.id === elegido) ? elegido : (p.main_property?.option_id ?? null);
 
   // Con color: change_variant trae fotos, precio y los talles (con su variante y stock) de ese color.
   const delColor =

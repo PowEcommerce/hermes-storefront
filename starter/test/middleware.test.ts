@@ -41,7 +41,7 @@ describe('middleware', () => {
   });
 
   it('normaliza con un 308, sin consultar la API', async () => {
-    const r = await pedir('/categoria/JEANS/?page=2');
+    const r = await pedir('/categoria/jeans/?page=2');
     expect([r.status, r.headers.get('location')]).toEqual([308, 'https://www.marca.com/categorias/jeans/pagina/2']);
     expect(r.headers.get('cache-control')).toBe('public, max-age=3600');
     expect((await pedir('/categoria/x?page=2&gclid=1')).headers.get('location')).toBe('https://www.marca.com/categorias/x/pagina/2?gclid=1');

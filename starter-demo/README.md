@@ -177,10 +177,12 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 ### SEO
 
 - **Una URL por página** ([`lib/urls.ts`](./lib/urls.ts), [`middleware.ts`](./middleware.ts)):
-  plural, minúsculas, sin barra final y con la paginación en la ruta
+  plural, sin barra final y con la paginación en la ruta
   (`/categorias/jeans/pagina/2`). Cualquier otra forma (`/producto/x`,
-  `/categorias/JEANS`, `?page=2`, `/pagina/1`) va con un 308 a la definitiva,
-  en un solo salto.
+  `?page=2`, `/pagina/1`) va con un 308 a la definitiva, en un solo salto. El
+  slug se pide como está en la URL, porque la API distingue mayúsculas; si así
+  no existe, la página prueba en minúsculas y redirige
+  ([`lib/no-encontrada.ts`](./lib/no-encontrada.ts)).
 - **Canonical, título, descripción y Open Graph** ([`lib/seo.ts`](./lib/seo.ts)):
   toda página indexable los arma con `metadatos()`. Los filtros, el orden,
   `?color=` y la medición van a la URL limpia; cada página del listado, a sí

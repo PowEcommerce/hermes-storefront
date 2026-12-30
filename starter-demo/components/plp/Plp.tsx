@@ -14,7 +14,7 @@ import { franjaVacia, todosLosBloques, type Franja } from '@/lib/franja';
 import { getMedicion } from '@/lib/gtm';
 import { listadoJsonLd, migasJsonLd, preguntasJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
-import { noEncontrada } from '@/lib/no-encontrada';
+import { irASlugReal, noEncontrada } from '@/lib/no-encontrada';
 import { sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { rutaDePagina } from '@/lib/urls';
@@ -40,7 +40,7 @@ export async function metadatosDeCategoria(slug: string, pagina: number, sp: SP)
   const titulo = c.meta_title || c.name || slug;
   return metadatos({
     // Con filtros u orden, la canónica es la categoría limpia; si no, cada página es la suya.
-    ruta: rutaDePagina(ROUTES.category(slug), conFiltros ? 1 : pagina),
+    ruta: rutaDePagina(ROUTES.category(c.slug || slug), conFiltros ? 1 : pagina),
     titulo: pagina > 1 ? `${titulo} - Página ${pagina}` : titulo,
     descripcion: c.meta_description || textoPlano(c.seo_text),
     imagen: listado.items[0]?.image_url,
@@ -73,6 +73,7 @@ export async function Plp({ slug, pagina, searchParams: sp, borrador }: { slug: 
     if (esNoEncontrado(e)) return noEncontrada(base, sp);
     throw e;
   }
+  if (!borrador) await irASlugReal(slug, listado.category?.slug, (s) => rutaDePagina(ROUTES.category(s), pagina), sp);
   const total = paginas(listado.total, listado.items_per_page);
   if (pagina > total) notFound();
 

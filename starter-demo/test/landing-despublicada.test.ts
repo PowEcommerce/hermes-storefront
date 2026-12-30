@@ -18,6 +18,7 @@ it('despublicada con destino: va ahí', async () => {
 
 it('un destino que no sirve, o que es ella misma, no redirige', async () => {
   for (const to of ['', null, 'javascript:alert(1)', '/pages/cyber', '/pages/cyber?x=1']) expect(await destino({ redirect: { to } })).toBeNull();
+  for (const to of ['/pages/otoño', '/pages/oto%C3%B1o']) expect(await destino({ redirect: { to } }, 'otoño')).toBeNull();
 });
 
 it('publicada o inexistente: sin destino', async () => {

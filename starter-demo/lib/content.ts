@@ -20,6 +20,7 @@ import { franjaDe, franjaVacia, hayDisenos, type Franja } from './franja';
 import { ROUTES, linkOptions } from './links';
 import { versionDeLaRespuesta, type VersionEnPreview } from './preview';
 import { skusDeLosLooks } from './shop-the-look';
+import { slugDe } from './urls';
 
 export { ROUTES, brandHosts, linkOptions } from './links';
 
@@ -64,7 +65,7 @@ export const getLanding = cache(async (slug: string) => {
 export function destinoDeLanding(landing: Awaited<ReturnType<typeof getLanding>>, slug: string): string | null {
   const to = landing && 'redirect' in landing ? landing.redirect?.to : null;
   const href = typeof to === 'string' ? resolveHref(to, linkOptions())?.href : null;
-  return href && href.split(/[?#]/)[0] !== ROUTES.landing(slug) ? href : null;
+  return href && slugDe(href.split(/[?#]/)[0]) !== slugDe(ROUTES.landing(slug)) ? href : null;
 }
 
 // El SDK (0.7.0) todavía no trae estos dos pedidos: van por el cliente genérico,

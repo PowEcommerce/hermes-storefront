@@ -6,8 +6,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { categoryProductsForBlocks, destinoDeLanding, getLanding, productsForBlocks } from '@/lib/content';
 import { ROUTES } from '@/lib/links';
-import { noEncontrada } from '@/lib/no-encontrada';
+import { noEncontrada, probarEnMinusculas } from '@/lib/no-encontrada';
 import { metadatos } from '@/lib/seo';
+import { slugDe } from '@/lib/urls';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 
 /** Lo que tarda, como mucho, en verse un cambio si se pierde la purga. */
@@ -20,11 +21,11 @@ export const revalidate = 60;
 export const generateStaticParams = () => [];
 
 export async function generateMetadata({ params }: PageProps<'/pages/[slug]'>): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = slugDe((await params).slug);
   const l = await getLanding(slug).catch(() => null);
   if (!l || 'redirect' in l) return { title: slug };
   return metadatos({
-    ruta: ROUTES.landing(slug),
+    ruta: ROUTES.landing(l.slug || slug),
     titulo: l.seo_title || l.title || slug,
     descripcion: l.seo_description,
     imagen: l.seo_image,
@@ -32,14 +33,17 @@ export async function generateMetadata({ params }: PageProps<'/pages/[slug]'>): 
 }
 
 export default async function LandingPage({ params }: PageProps<'/pages/[slug]'>) {
-  const { slug } = await params;
+  const slug = slugDe((await params).slug);
   // Un 5xx se tira (error.tsx) para no cachear un "no existe" falso. Sin
   // `searchParams`: leerlos volvería dinámica esta página, que sale de la caché.
   const landing = await getLanding(slug);
   const destino = destinoDeLanding(landing, slug);
   // Temporal: la landing puede volver a publicarse.
   if (destino) redirect(destino);
-  if (!landing || 'redirect' in landing) return noEncontrada(ROUTES.landing(slug));
+  if (!landing || 'redirect' in landing) {
+    await probarEnMinusculas(slug, async (s) => Boolean(await getLanding(s)), ROUTES.landing);
+    return noEncontrada(ROUTES.landing(slug));
+  }
   const [products, productsByCategory] = await Promise.all([
     productsForBlocks(landing.blocks),
     categoryProductsForBlocks(landing.blocks),

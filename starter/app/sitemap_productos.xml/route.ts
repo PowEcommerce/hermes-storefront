@@ -11,6 +11,6 @@ export const GET = (req: Request) =>
     const origen = origenDelSitemap(req);
     const { data } = await hermes.api.GET('/api/storefront/sitemap');
     return xmlDeUrls(
-      data.products.map((p) => ({ loc: origen + ROUTES.product(p.slug.trim()), lastmod: p.updated_at, imagen: p.image })),
+      data.products.map((p) => ({ loc: origen + ROUTES.product(p.slug), lastmod: p.updated_at, imagen: p.image })),
     );
   });

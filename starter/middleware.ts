@@ -1,7 +1,7 @@
 // Dos cosas, antes de que Next elija la página:
 //
-//  1. Una sola URL por página: plural, minúsculas, sin barra final y con la
-//     paginación en la ruta. Un 308 en un solo salto (lib/urls.ts).
+//  1. Una sola URL por página: plural, sin barra final y con la paginación en la
+//     ruta. Un 308 en un solo salto (lib/urls.ts).
 //  2. Las URLs de un sitio anterior: si la ruta NO es de esta tienda —iba a dar 404—
 //     se pregunta a Hermes a dónde va y se responde 301 o 410; si Hermes no
 //     contesta, 503 (nunca un 404 de más). En las páginas de la tienda no se

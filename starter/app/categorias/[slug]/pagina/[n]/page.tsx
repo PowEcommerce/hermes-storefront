@@ -3,17 +3,17 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Plp, metadatosDeCategoria } from '@/components/plp/Plp';
-import { numeroDePagina } from '@/lib/urls';
+import { numeroDePagina, slugDe } from '@/lib/urls';
 
 export async function generateMetadata({ params, searchParams }: PageProps<'/categorias/[slug]/pagina/[n]'>): Promise<Metadata> {
   const { slug, n } = await params;
   const pagina = numeroDePagina(n);
-  return pagina ? metadatosDeCategoria(slug, pagina, await searchParams) : {};
+  return pagina ? metadatosDeCategoria(slugDe(slug), pagina, await searchParams) : {};
 }
 
 export default async function PaginaDeCategoria({ params, searchParams }: PageProps<'/categorias/[slug]/pagina/[n]'>) {
   const { slug, n } = await params;
   const pagina = numeroDePagina(n);
   if (!pagina) notFound();
-  return <Plp slug={slug} pagina={pagina} searchParams={await searchParams} />;
+  return <Plp slug={slugDe(slug)} pagina={pagina} searchParams={await searchParams} />;
 }
