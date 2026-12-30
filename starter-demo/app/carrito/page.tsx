@@ -10,6 +10,7 @@ import { mensajeDeError, mensajeDeErrorDeUrl } from '@/lib/errors';
 import { formatearCentavos, normalizarMonto } from '@/lib/precios';
 import { CartLine } from '@/components/CartLine';
 import { GoPersonalCarrito } from '@/components/GoPersonal';
+import { AvisoDelLink } from '@/components/CarritoPorLink';
 import { CouponForm } from '@/components/CouponForm';
 import { FormDeCompra, MedirVista } from '@/components/Medir';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -39,6 +40,7 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
     return (
       <div className="ui-pagina py-24 text-center">
         {cart && <GoPersonalCarrito lineas={[]} />}
+        <AvisoDelLink />
         <h1 className="ui-t-titulo mb-6">Tu carrito está vacío</h1>
         <Link href="/" className="btn">
           Seguir comprando
@@ -53,6 +55,7 @@ export default async function CarritoPage({ searchParams }: PageProps<'/carrito'
         <GoPersonalCarrito lineas={goPersonalCartLines(cart.items)} />
         <MedirVista evento={medir && gtmViewCartFrom(cart)} />
         <h1 className="ui-t-titulo mb-6">Carrito</h1>
+        <AvisoDelLink />
         {error && (
           <p role="alert" className="mb-4 rounded-brand border border-danger p-3 text-sm text-danger">
             {error}
