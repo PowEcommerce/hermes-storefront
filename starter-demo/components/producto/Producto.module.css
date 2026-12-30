@@ -381,7 +381,7 @@
   margin: 24px 0 0;
   font: var(--ui-t-cuerpo);
 }
-/* Sin HTML, los renglones son los que escribió la marca. */
+/* Si el HTML no separa los renglones, son los que escribió la marca. */
 .descripcion[data-texto] {
   white-space: pre-line;
 }

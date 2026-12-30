@@ -16,7 +16,7 @@ import { migasDeProducto } from '@/lib/categorias';
 import { migasJsonLd, productoJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
 import { noEncontrada } from '@/lib/no-encontrada';
-import { sanitizarHtml } from '@/lib/sanitize';
+import { conRenglonesPropios, sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { JsonLd } from '@/components/JsonLd';
@@ -210,10 +210,10 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
             )}
           </AddToCart>
 
-          {/* HTML que carga la marca en su backoffice, ya sanitizado; sin HTML, los renglones son los que escribió */}
+          {/* HTML que carga la marca en su backoffice, ya sanitizado (lib/sanitize.ts) */}
           {descripcion && (
             <div
-              className={`prose-html text-sm leading-relaxed ${/<[a-z]/i.test(descripcion) ? '' : 'whitespace-pre-line'}`}
+              className={`prose-html text-sm leading-relaxed ${conRenglonesPropios(descripcion) ? '' : 'whitespace-pre-line'}`}
               dangerouslySetInnerHTML={{ __html: descripcion }}
             />
           )}

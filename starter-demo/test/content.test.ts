@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { collectPageSkus, normalizePageBlocks, parseSkuCsv, type PageSection, type SkuProduct } from '@hermesecommerce/storefront';
-import { sanitizarHtml } from '../lib/sanitize';
+import { conRenglonesPropios, sanitizarHtml } from '../lib/sanitize';
 import { brandHosts, ROUTES } from '../lib/links';
 import { cardsFor } from '../lib/catalog';
 
 const LINKS = { brandHosts: ['https://www.mimarca.com.ar'], routes: ROUTES };
 
 describe('sanitizarHtml (RichText del backoffice)', () => {
+  it('un texto suelto con un link conserva los renglones que escribió la marca', () => {
+    expect(['Suave\n\nCombinala con <a href="/x">esto</a>', '<b>Uno</b>\nDos'].map(conRenglonesPropios)).toEqual([false, false]);
+    expect(['<p>Uno</p>\n<p>Dos</p>', 'Uno<br />Dos', '<ul><li>Uno</li></ul>'].map(conRenglonesPropios)).toEqual([true, true, true]);
+  });
+
   it('saca script, on*, style, class y javascript:', () => {
     const html = sanitizarHtml(
       '<h2 class="x" style="color:red" onclick="alert(1)">Hola</h2><script>alert(1)</script>' +

@@ -17,7 +17,7 @@ import { migasDeProducto } from '@/lib/categorias';
 import { migasJsonLd, productoJsonLd } from '@/lib/jsonld';
 import { ROUTES, linkOptions } from '@/lib/links';
 import { noEncontrada } from '@/lib/no-encontrada';
-import { sanitizarHtml } from '@/lib/sanitize';
+import { conRenglonesPropios, sanitizarHtml } from '@/lib/sanitize';
 import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 import { Reviews, getResenas } from '@/components/Reviews';
@@ -218,7 +218,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
             {descripcion && (
               <div
                 className={`prose-html ${styles.descripcion}`}
-                data-texto={/<[a-z]/i.test(descripcion) ? undefined : ''}
+                data-texto={conRenglonesPropios(descripcion) ? undefined : ''}
                 dangerouslySetInnerHTML={{ __html: descripcion }}
               />
             )}
