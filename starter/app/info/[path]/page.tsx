@@ -1,0 +1,42 @@
+// Páginas estáticas del backoffice (envíos, cambios, términos…) en
+// /info/<path>, con el HTML de la marca SANITIZADO en el servidor.
+// Cacheadas con los tags `static_contents` / `static-content-<path>`.
+import type { Metadata } from 'next';
+import { hermes } from '@/lib/hermes';
+import { rutaDeEstatica } from '@/lib/estaticas';
+import { linkOptions } from '@/lib/links';
+import { noEncontrada, probarEnMinusculas } from '@/lib/no-encontrada';
+import { sanitizarHtml } from '@/lib/sanitize';
+import { metadatos, textoPlano } from '@/lib/seo';
+import { slugDe } from '@/lib/urls';
+
+/** null = no existe (404); un 5xx se tira para no cachear un "no existe" falso. */
+const estatica = (path: string) => hermes.content.staticContent(path);
+
+export async function generateMetadata({ params }: PageProps<'/info/[path]'>): Promise<Metadata> {
+  const path = slugDe((await params).path);
+  const p = await estatica(path).catch(() => null);
+  if (!p) return { title: path };
+  return metadatos({
+    ruta: rutaDeEstatica(p.path || path),
+    titulo: p.title || path,
+    descripcion: p.description || textoPlano(p.html_content),
+  });
+}
+
+export default async function EstaticaPage({ params, searchParams }: PageProps<'/info/[path]'>) {
+  const path = slugDe((await params).path);
+  const p = await estatica(path);
+  if (!p) {
+    await probarEnMinusculas(path, async (x) => Boolean(await estatica(x)), rutaDeEstatica, searchParams);
+    return noEncontrada(rutaDeEstatica(path), searchParams);
+  }
+  const html = sanitizarHtml(p.html_content, linkOptions());
+  return (
+    <article className="mx-auto max-w-3xl">
+        <h1 className="mb-6 text-3xl font-semibold">{p.title}</h1>
+        {/* HTML que carga la marca en su backoffice, ya sanitizado (lib/sanitize.ts) */}
+        <div className="prose-html text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: html }} />
+    </article>
+  );
+}

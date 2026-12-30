@@ -22,7 +22,6 @@ export function CarouselBlock({ block: b, priority }: BlockProps<'PageBlock::Car
         <div key={s.id ?? i} className="relative">
           <BlockLink href={s.href} className="block" label={texto(s.title) ?? undefined}>
             <BlockImage
-              block={s as Record<string, unknown>}
               image={s.image}
               mobileImage={s.mobile_image}
               alt={texto(s.title) ?? `${b.name ?? 'Banner'} ${i + 1}`}

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import type { NormalizedBlock, PageBlockType } from '@hermesecommerce/storefront';
+import { lugarDeLasFotos } from '@/lib/medidas';
 import styles from './Blocks.module.css';
 
 /** Un bloque normalizado de un tipo puntual. */
@@ -59,43 +60,41 @@ export function BlockLink({
   );
 }
 
-const medida = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined);
-
 /**
  * Imagen original del CDN de la marca, sin pasar por ningún optimizador (no
  * hay costo de transformación): <picture> con el arte mobile hasta 767px.
- * Si la API manda medidas (`image_width/height`), van al <img> para reservar
- * el alto; si no, el alto se acomoda al cargar.
+ * Cada foto reserva su alto con las medidas del archivo (lib/medidas.ts), así lo
+ * de abajo no salta cuando llega. Con `altoFijo`, el alto ya lo pone el CSS y no
+ * se piden.
  */
-export function BlockImage({
-  block,
+export async function BlockImage({
   image,
   mobileImage,
   alt,
   priority,
+  altoFijo = false,
   className = 'block h-auto w-full',
 }: {
-  block?: Record<string, unknown>;
   image: string | null | undefined;
   mobileImage?: string | null;
   alt: string;
   priority: boolean;
+  altoFijo?: boolean;
   className?: string;
 }) {
   const src = texto(image);
   const mobile = texto(mobileImage);
   const principal = src ?? mobile;
   if (!principal) return null;
-  const width = medida(block?.image_width);
-  const height = medida(block?.image_height);
+  const celular = mobile && mobile !== principal ? mobile : null;
+  const lugar = altoFijo ? {} : await lugarDeLasFotos(principal, celular);
   return (
     <picture>
-      {mobile && mobile !== src && <source media="(max-width: 767px)" srcSet={mobile} />}
+      {celular && <source media="(max-width: 767px)" srcSet={celular} {...lugar.celular} />}
       <img
         src={principal}
         alt={alt}
-        width={width}
-        height={height}
+        {...lugar.compu}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
         decoding="async"

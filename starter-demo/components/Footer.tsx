@@ -9,6 +9,7 @@ import { Asterisk } from 'lucide-react';
 import type { Brand } from '@/lib/brand';
 import { hermes } from '@/lib/hermes';
 import { rutaDeEstatica } from '@/lib/estaticas';
+import { ROUTES } from '@/lib/links';
 import styles from './Footer.module.css';
 
 /** Copias del marquee: suficientes para cubrir pantallas anchas (la pista se duplica para el loop). */
@@ -45,7 +46,7 @@ export async function Footer({ brand }: { brand: Brand }) {
       {categorias.length > 0 && (
         <nav className={styles.links} aria-label="Categorías">
           {categorias.map((c) => (
-            <Link key={c.id} href={`/categoria/${c.slug}`} className={styles.link}>
+            <Link key={c.id} href={ROUTES.category(c.slug!)} className={styles.link}>
               {c.name}
             </Link>
           ))}

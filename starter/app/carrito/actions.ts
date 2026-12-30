@@ -3,9 +3,13 @@
 // Server Actions del carrito. El token crt_ vive en una cookie httpOnly: el
 // navegador nunca lo ve, sólo llama a estas acciones.
 import { revalidatePath } from 'next/cache';
+import { cookies, headers } from 'next/headers';
 import { gtmAddToCartFrom, type GtmEvent } from '@hermesecommerce/storefront/gtm';
+import { ipDeLaVisita } from '@/lib/api-directa';
 import { hermes } from '@/lib/hermes';
 import { borrarCarrito, guardarCarrito, leerCarrito } from '@/lib/cookies';
+import type { Aviso } from '@/lib/aviso-de-carrito';
+import { RECUPERO_COOKIE, armarCarrito, leerRecupero, recuperarCarrito, type ResultadoDelLink } from '@/lib/carrito-por-link';
 import { detalleDeError, mensajeDeError } from '@/lib/errors';
 
 export interface ResultadoCarrito {
@@ -83,6 +87,31 @@ export async function quitarCupon(): Promise<void> {
   } finally {
     revalidatePath('/carrito');
   }
+}
+
+export type ResultadoDeLink = { ok: true; aviso: Aviso | null; eventos: GtmEvent[] } | { ok: false; message: string };
+
+/** El carrito de un link (`/carrito/armar`). El token del carrito no sale al navegador. */
+export async function armarDesdeLink(link: { items?: string; skus?: string }): Promise<ResultadoDeLink> {
+  const texto = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  return terminar(await armarCarrito({ items: texto(link?.items), skus: texto(link?.skus) }, await contextoDelLink()));
+}
+
+/** El carrito o el pedido de un link de recupero (`/carrito/recuperar`). */
+export async function recuperarDesdeLink(): Promise<ResultadoDeLink> {
+  const jar = await cookies();
+  const r = await recuperarCarrito(leerRecupero(jar.get(RECUPERO_COOKIE)?.value), await contextoDelLink());
+  if (r.ok) jar.delete({ name: RECUPERO_COOKIE, path: '/carrito' });
+  return terminar(r);
+}
+
+const contextoDelLink = async () => ({ cartToken: await leerCarrito(), ip: ipDeLaVisita(await headers()) });
+
+async function terminar(r: ResultadoDelLink): Promise<ResultadoDeLink> {
+  if (!r.ok) return r;
+  if (r.cartToken) await guardarCarrito(r.cartToken);
+  revalidatePath('/carrito');
+  return { ok: true, aviso: r.aviso, eventos: r.eventos };
 }
 
 /** Después de una compra completa: el carrito ya es una orden. */

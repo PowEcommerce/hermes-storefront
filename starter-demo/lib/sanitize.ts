@@ -16,6 +16,12 @@ const TAGS = [
   'a', 'img', 'iframe',
 ];
 
+/**
+ * ¿Los renglones los separa el HTML? Si no (texto suelto, a lo sumo con un link
+ * o una negrita), son los que escribió la marca y se dibujan con `pre-line`.
+ */
+export const conRenglonesPropios = (html: string) => /<(p|br|div|section|ul|ol|table|h[1-6])\b/i.test(html);
+
 export function sanitizarHtml(html: string | null | undefined, links: ResolveHrefOptions = {}): string {
   if (!html || !html.trim()) return '';
   return sanitizeHtml(html, {

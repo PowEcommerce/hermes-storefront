@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { trackSearchClick } from '@hermesecommerce/storefront/search';
 import { hrefDeBusqueda, partesResaltadas, type PanelVacio } from '@/lib/buscador';
+import { ROUTES } from '@/lib/links';
 import { useMedirPanel, useSugerencias } from '@/lib/buscador-cliente';
 
 /**
@@ -150,7 +151,7 @@ export function BuscadorInteligente({ panel }: { panel: PanelVacio }) {
                   {datos.products.map((p) => (
                     <li key={p.key}>
                       <Link
-                        href={`/producto/${p.slug}`}
+                        href={ROUTES.product(p.slug)}
                         className="flex items-center gap-3 hover:underline"
                         onClick={() => {
                           if (p.pg_id && datos.attribution_token)

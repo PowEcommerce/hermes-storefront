@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Brand } from '@/lib/brand';
 import { hermes } from '@/lib/hermes';
+import { ROUTES } from '@/lib/links';
 import { panelVacio, type PanelVacio } from '@/lib/buscador';
 import { BuscadorInteligente } from './BuscadorInteligente';
 import { CartBadge } from './CartBadge';
@@ -35,8 +36,8 @@ export async function Header({ brand }: { brand: Brand }) {
           {brand.logo ? <img src={brand.logo} alt={brand.name} className="h-8 w-auto" /> : brand.name}
         </Link>
         <nav aria-label="Categorías" className="order-3 flex w-full gap-5 overflow-x-auto text-sm md:order-none md:w-auto">
-          {cats.map((c) => (
-            <Link key={c.id} href={`/categoria/${c.slug}`} className="whitespace-nowrap hover:underline">
+          {cats.filter((c) => c.slug).map((c) => (
+            <Link key={c.id} href={ROUTES.category(c.slug!)} className="whitespace-nowrap hover:underline">
               {c.name}
             </Link>
           ))}

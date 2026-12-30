@@ -1,5 +1,6 @@
 // Reseñas de la PDP: sólo si la marca tiene la app Reseñas prendida para la
 // ficha (settings/integrations → resenas.enabled && resenas.pdp).
+import { cache } from 'react';
 import type { ReviewList } from '@hermesecommerce/storefront';
 import { hermes } from '@/lib/hermes';
 
@@ -14,15 +15,16 @@ async function resenasPrendidas(): Promise<boolean> {
 
 const estrellas = (n: number) => '★★★★★'.slice(0, Math.round(n)).padEnd(5, '☆');
 
-export async function Reviews({ slug }: { slug: string }) {
+/** Las reseñas de la ficha (una sola lectura por página: también van al JSON-LD); null si no se muestran. */
+export const getResenas = cache(async (slug: string): Promise<ReviewList | null> => {
   if (!(await resenasPrendidas())) return null;
-  let lista: ReviewList;
-  try {
-    lista = await hermes.reviews.list(slug);
-  } catch {
-    // 404 = la app se apagó entre medio: no mostramos nada.
-    return null;
-  }
+  // 404 = la app se apagó entre medio: no mostramos nada.
+  return hermes.reviews.list(slug).catch(() => null);
+});
+
+export async function Reviews({ slug }: { slug: string }) {
+  const lista = await getResenas(slug);
+  if (!lista) return null;
 
   return (
     <section aria-labelledby="resenas" className="border-t border-border pt-10">

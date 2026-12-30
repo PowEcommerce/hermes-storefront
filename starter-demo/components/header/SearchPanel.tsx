@@ -9,6 +9,7 @@ import { useBloquearScroll, useCerrarConEscape } from '@/lib/hooks';
 import { hrefDeBusqueda, partesResaltadas, type PanelVacio } from '@/lib/buscador';
 import { useMedirPanel, useSugerencias } from '@/lib/buscador-cliente';
 import type { CategoriaDelMenu } from './HeaderBar';
+import { ROUTES } from '@/lib/links';
 import styles from './SearchPanel.module.css';
 
 /**
@@ -87,7 +88,7 @@ export function SearchPanel({
         </form>
 
         {!buscador ? (
-          <Chips titulo="Categorías" items={categorias.map((c) => ({ href: `/categoria/${c.slug}`, texto: c.name }))} onClose={onClose} tab={tab} />
+          <Chips titulo="Categorías" items={categorias.map((c) => ({ href: ROUTES.category(c.slug), texto: c.name }))} onClose={onClose} tab={tab} />
         ) : !tipeando ? (
           <>
             <Chips
@@ -129,7 +130,7 @@ export function SearchPanel({
                 {datos.products.map((p) => (
                   <li key={p.key}>
                     <Link
-                      href={`/producto/${p.slug}`}
+                      href={ROUTES.product(p.slug)}
                       tabIndex={tab}
                       className={styles.producto}
                       onClick={() => {

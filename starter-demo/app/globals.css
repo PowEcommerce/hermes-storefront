@@ -69,6 +69,12 @@
   --canvas-boton-esquinas: var(--ui-radio);
   --canvas-boton-tamano: 16px;
   --canvas-menu: var(--ui-header-alto);
+
+  /* «Shop the Look» (components/blocks/shop-the-look/). */
+  --looks-costado: var(--ui-sangria-mobile);
+  --looks-titulo-peso: 500;
+  --looks-fondo-foto: var(--ui-fondo-foto);
+  --looks-oferta: var(--ui-oferta);
 }
 
 @media (max-width: 767px) {

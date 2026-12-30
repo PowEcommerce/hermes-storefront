@@ -7,7 +7,6 @@ export function BannerButtonBlock({ block: b, priority }: BlockProps<'PageBlock:
     <div className={styles.slide}>
       <BlockLink href={b.href} className={styles.bannerLink} label={texto(b.title) ?? undefined}>
         <BlockImage
-          block={b}
           image={b.image}
           mobileImage={b.mobile_image}
           alt={texto(b.title) ?? b.name ?? ''}

@@ -1,0 +1,395 @@
+/* «Shop the Look» (ver Looks.tsx). Las medidas son las del diseño base de Hermes;
+   la tipografía y los colores, los de la tienda (y las variables --looks-* de
+   app/globals.css). Manda el ancho del BLOQUE (container query): con menos de
+   1188 se ve como en el celular. */
+
+.caja {
+  container-type: inline-size;
+}
+
+.bloque {
+  --look: 413px;
+  --aire: 12px;
+  padding: 40px 0;
+}
+
+.cabecera {
+  margin-bottom: 16px;
+  padding: 0 var(--looks-costado, 0px);
+}
+
+.titulo {
+  margin: 0;
+  font-size: 24px;
+  font-weight: var(--looks-titulo-peso, 600);
+  line-height: 1;
+}
+
+.bajada {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* ---- Los looks: una fila que se desliza ------------------------------ */
+.pista {
+  display: flex;
+  gap: var(--aire);
+  padding: 0 var(--looks-costado, 0px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 var(--looks-costado, 0px);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.pista::-webkit-scrollbar {
+  display: none;
+}
+
+.look {
+  position: relative;
+  flex: 0 0 min(100%, var(--look));
+  scroll-snap-align: start;
+}
+
+.foto {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  background: var(--looks-fondo-foto, var(--brand-muted));
+}
+
+/* ---- El punto: 40 para tocar, 20 a la vista -------------------------- */
+.punto {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.punto::before,
+.punto::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  transition: background-color 0.15s ease;
+}
+
+/* La sombra lo despega de una prenda blanca. */
+.punto::before {
+  inset: 10px;
+  background: color-mix(in srgb, var(--brand-bg) 80%, transparent);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
+}
+
+.punto::after {
+  inset: 17px;
+  background: var(--brand-fg);
+}
+
+.punto[aria-pressed='true']::before {
+  background: color-mix(in srgb, var(--brand-fg) 80%, transparent);
+  box-shadow:
+    0 0 0 2px var(--brand-bg),
+    0 0 4px rgba(0, 0, 0, 0.35);
+}
+
+.punto[aria-pressed='true']::after {
+  background: var(--brand-bg);
+}
+
+.punto:focus-visible {
+  outline: 2px solid var(--brand-fg);
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+.punto[data-agotada] {
+  opacity: 0.55;
+}
+
+/* ---- La ficha de la prenda ------------------------------------------- */
+.ficha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 250px;
+  height: 80px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brand-bg) 85%, transparent);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  color: var(--brand-fg);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.elegida,
+.ficha:hover {
+  background: color-mix(in srgb, var(--brand-fg) 8%, var(--brand-bg));
+}
+
+.ficha > svg {
+  flex: none;
+}
+
+.texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nombre {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.precios {
+  display: flex;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.anterior {
+  color: var(--brand-muted-fg);
+}
+
+.oferta {
+  color: var(--looks-oferta, inherit);
+}
+
+/* Se apaga el texto y no la ficha: transparente, la foto taparía el nombre. */
+.ficha[data-agotada] .texto,
+.ficha[data-agotada] > svg {
+  opacity: 0.6;
+}
+
+/* La del punto tocado: debajo de él, sin salirse de la foto. */
+.sobreLaFoto {
+  position: absolute;
+  top: calc(var(--y) + 20px);
+  left: clamp(0px, calc(var(--x) - 105px), calc(100% - 210px));
+  z-index: 2;
+  width: 210px;
+  height: 60px;
+  padding: 0 8px;
+}
+
+.sobreLaFoto .precios {
+  font-size: 14px;
+  line-height: 17px;
+}
+
+.arriba {
+  top: calc(var(--y) - 80px);
+}
+
+.fichas {
+  display: none;
+}
+
+/* ---- Los pasos: 24 para tocar, 12 a la vista ------------------------- */
+.navCelular {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.navCompu {
+  display: none;
+}
+
+.paso {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-fg);
+  cursor: pointer;
+}
+
+.paso::before,
+.paso::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+
+.paso::before {
+  inset: 9px;
+  background: currentColor;
+}
+
+.paso[aria-current='true']::after {
+  inset: 6px;
+  border: 1px solid currentColor;
+}
+
+.flecha {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-fg);
+  cursor: pointer;
+}
+
+.flecha:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Todos los looks entran a la vez: centrados y sin pasos. */
+@container (min-width: 445px) {
+  .bloque[data-looks='1'] .pista {
+    justify-content: center;
+  }
+
+  .bloque[data-looks='1'] .cabecera {
+    text-align: center;
+  }
+}
+
+@container (min-width: 870px) {
+  .bloque[data-looks='2'] .pista {
+    justify-content: center;
+  }
+
+  .bloque[data-looks='2'] .cabecera {
+    text-align: center;
+  }
+
+  .bloque[data-looks='2'] .navCelular {
+    display: none;
+  }
+}
+
+/* ---- Ancho: las fichas al costado ------------------------------------
+   Dos looks con sus fichas montadas 81 sobre la foto y 169 afuera:
+   169 + 413 + 24 + 413 + 169 = 1188. */
+@container (min-width: 1188px) {
+  .bloque {
+    --aire: 24px;
+    --afuera: 169px;
+    width: 1188px;
+    margin: 0 auto;
+    padding: 72px 0;
+    overflow: clip;
+    overflow-clip-margin: 6px; /* la sombra de las fichas del borde */
+  }
+
+  .cabecera {
+    margin-bottom: 25px;
+    text-align: center;
+  }
+
+  .titulo {
+    font-size: 32px;
+  }
+
+  .pista {
+    padding: 0;
+    overflow: visible;
+    justify-content: center;
+    scroll-snap-type: none;
+  }
+
+  .look {
+    flex-basis: var(--look);
+  }
+
+  .sobreLaFoto,
+  .navCelular {
+    display: none;
+  }
+
+  .fichas {
+    position: absolute;
+    top: 50%;
+    left: calc(-1 * var(--afuera));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transform: translateY(-50%);
+  }
+
+  .fichas[data-lado='derecha'] {
+    right: calc(-1 * var(--afuera));
+    left: auto;
+  }
+
+  .fichas[data-lado='derecha'] .texto {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .fichas .nombre {
+    max-width: 100%;
+  }
+
+  /* Tres o más: una página de 1188 cada dos looks. */
+  .bloque[data-looks='varios'] .pista {
+    gap: 0;
+    justify-content: flex-start;
+    transform: translateX(calc(var(--pagina) * -1188px));
+  }
+
+  .bloque[data-looks='varios'] .look {
+    margin: 0 calc(var(--aire) / 2) 0 var(--afuera);
+  }
+
+  .bloque[data-looks='varios'] .look:nth-child(even) {
+    margin: 0 var(--afuera) 0 calc(var(--aire) / 2);
+  }
+
+  .bloque[data-looks='varios'] .look[data-solo] {
+    margin: 0 calc((1188px - var(--look)) / 2);
+  }
+
+  /* Los de otra página no se enfocan con el teclado. */
+  .bloque[data-looks='varios'] .look[data-fuera] {
+    visibility: hidden;
+  }
+
+  .navCompu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pista {
+    scroll-behavior: smooth;
+    transition: transform 0.5s ease;
+  }
+
+  .look[data-fuera] {
+    transition: visibility 0s 0.5s;
+  }
+}

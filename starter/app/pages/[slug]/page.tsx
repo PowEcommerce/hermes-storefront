@@ -3,38 +3,47 @@
 // muda a esta tienda conserva el SEO y los links sin redirects.
 // Datos con tags `landings` + `landing-<slug>` (purgados al guardar).
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { hermes } from '@/lib/hermes';
-import { categoryProductsForBlocks, getLanding, productsForBlocks } from '@/lib/content';
+import { redirect } from 'next/navigation';
+import { categoryProductsForBlocks, destinoDeLanding, getLanding, productsForBlocks } from '@/lib/content';
+import { ROUTES } from '@/lib/links';
+import { noEncontrada, probarEnMinusculas } from '@/lib/no-encontrada';
+import { metadatos } from '@/lib/seo';
+import { slugDe } from '@/lib/urls';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 
-/** Las landings publicadas se prerenderizan (son pocas); una nueva se genera al primer pedido. */
-export async function generateStaticParams() {
-  try {
-    const { landings } = await hermes.content.landings();
-    return landings.filter((l) => l.slug).map((l) => ({ slug: l.slug! }));
-  } catch (e) {
-    console.error('[hermes] landings:', e);
-    return [];
-  }
-}
+/** Lo que tarda, como mucho, en verse un cambio si se pierde la purga. */
+export const revalidate = 60;
+
+/**
+ * Ninguna se arma en el build: una que falle lo cortaría entero. Cada una se
+ * guarda en su primera visita; sin esta función, la página sería dinámica.
+ */
+export const generateStaticParams = () => [];
 
 export async function generateMetadata({ params }: PageProps<'/pages/[slug]'>): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = slugDe((await params).slug);
   const l = await getLanding(slug).catch(() => null);
-  if (!l) return { title: slug };
-  return {
-    title: l.seo_title || l.title || slug,
-    description: l.seo_description ?? undefined,
-    openGraph: l.seo_image ? { images: [l.seo_image] } : undefined,
-  };
+  if (!l || 'redirect' in l) return { title: slug };
+  return metadatos({
+    ruta: ROUTES.landing(l.slug || slug),
+    titulo: l.seo_title || l.title || slug,
+    descripcion: l.seo_description,
+    imagen: l.seo_image,
+  });
 }
 
 export default async function LandingPage({ params }: PageProps<'/pages/[slug]'>) {
-  const { slug } = await params;
-  // 404 → notFound(); un 5xx se tira (error.tsx) para no cachear un "no existe" falso.
+  const slug = slugDe((await params).slug);
+  // Un 5xx se tira (error.tsx) para no cachear un "no existe" falso. Sin
+  // `searchParams`: leerlos volvería dinámica esta página, que sale de la caché.
   const landing = await getLanding(slug);
-  if (!landing) notFound();
+  const destino = destinoDeLanding(landing, slug);
+  // Temporal: la landing puede volver a publicarse.
+  if (destino) redirect(destino);
+  if (!landing || 'redirect' in landing) {
+    await probarEnMinusculas(slug, async (s) => Boolean(await getLanding(s)), ROUTES.landing);
+    return noEncontrada(ROUTES.landing(slug));
+  }
   const [products, productsByCategory] = await Promise.all([
     productsForBlocks(landing.blocks),
     categoryProductsForBlocks(landing.blocks),

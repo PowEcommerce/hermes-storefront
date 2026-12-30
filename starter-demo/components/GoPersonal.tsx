@@ -18,6 +18,10 @@ import {
   trackGoPersonalProductView,
   type GoPersonalCartLine,
 } from '@hermesecommerce/storefront/gopersonal';
+import { ROUTES } from '@/lib/links';
+
+/** Dónde están la ficha y las categorías en esta tienda: sin esto, Go Personal las toma por páginas desconocidas. */
+const RUTAS = { product: ROUTES.product(''), category: ROUTES.category('') };
 
 export function GoPersonal({ clientId }: { clientId: string }) {
   const pathname = usePathname();
@@ -28,7 +32,7 @@ export function GoPersonal({ clientId }: { clientId: string }) {
 
   useEffect(() => {
     consumeGoPersonalIdentity();
-    goPersonalPage(goPersonalContextFor(pathname));
+    goPersonalPage(goPersonalContextFor(pathname, RUTAS));
   }, [pathname]);
 
   return null;

@@ -9,11 +9,11 @@
 // (ver README → "Headers de seguridad").
 //
 // La tienda no se deja embeber en un iframe ajeno (X-Frame-Options y
-// `frame-ancestors 'self'`), salvo la vista previa del editor de inicio
-// (`/home/preview`, lib/preview.ts): ésa sí desde el admin de Hermes, y sólo
-// desde ahí. Ver `securityHeaders(env, { preview: true })`.
+// `frame-ancestors 'self'`), salvo las vistas previas del editor (`/home/preview`
+// y `/categoria/preview`, lib/preview.ts): ésas sí desde el admin de Hermes, y
+// sólo desde ahí. Ver `securityHeaders(env, { preview: true })`.
 import { DEFAULT_API_URL } from '@hermesecommerce/storefront';
-import { ORIGENES_DEL_EDITOR, RUTA_DE_PREVIEW } from './preview';
+import { ORIGENES_DEL_EDITOR, RUTAS_DE_PREVIEW } from './preview';
 
 export interface Header {
   key: string;
@@ -85,7 +85,7 @@ function origen(url: string | undefined): string | null {
 }
 
 export interface OpcionesDeHeaders {
-  /** La vista previa del editor de inicio: embebible desde el admin de Hermes. */
+  /** Una vista previa del editor: embebible desde el admin de Hermes. */
   preview?: boolean;
 }
 
@@ -149,7 +149,7 @@ export function contentSecurityPolicy(env: Env = process.env, opts: OpcionesDeHe
 
 /**
  * Los headers de seguridad de una ruta. Con `{ preview: true }` (sólo
- * `/home/preview`): sin X-Frame-Options (no admite una lista de orígenes), con
+ * las de RUTAS_DE_PREVIEW): sin X-Frame-Options (no admite una lista de orígenes), con
  * `frame-ancestors` que suma el admin de Hermes y SIEMPRE obligatorio (aunque
  * el resto de la CSP siga en Report-Only, que no bloquea iframes), y
  * `X-Robots-Tag: noindex`.
@@ -174,16 +174,16 @@ export function securityHeaders(env: Env = process.env, opts: OpcionesDeHeaders 
 }
 
 /**
- * Todas las rutas MENOS la vista previa (path-to-regexp de Next). Las reglas de
+ * Todas las rutas MENOS las vistas previas (path-to-regexp de Next). Las reglas de
  * `headers()` se suman entre sí y una posterior no puede SACAR un header, así
- * que la de toda la tienda no tiene que alcanzar a `/home/preview`.
+ * que la de toda la tienda no tiene que alcanzarlas.
  */
-export const RUTAS_DE_LA_TIENDA = `/:path((?!${RUTA_DE_PREVIEW.slice(1)}$).*)`;
+export const RUTAS_DE_LA_TIENDA = `/:path((?!(?:${RUTAS_DE_PREVIEW.map((r) => r.slice(1)).join('|')})$).*)`;
 
 /** Las reglas de `headers()` de next.config.ts. */
 export function reglasDeHeaders(env: Env = process.env): { source: string; headers: Header[] }[] {
   return [
     { source: RUTAS_DE_LA_TIENDA, headers: securityHeaders(env) },
-    { source: RUTA_DE_PREVIEW, headers: securityHeaders(env, { preview: true }) },
+    ...RUTAS_DE_PREVIEW.map((source) => ({ source, headers: securityHeaders(env, { preview: true }) })),
   ];
 }

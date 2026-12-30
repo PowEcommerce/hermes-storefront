@@ -34,7 +34,7 @@ describe('solapasDe (HTML del backoffice en la PDP)', () => {
 describe('destinoSeguro (?volver=…)', () => {
   it('deja pasar rutas internas con query y hash', () => {
     expect(destinoSeguro('/cuenta')).toBe('/cuenta');
-    expect(destinoSeguro('/producto/remera?color=3#talles')).toBe('/producto/remera?color=3#talles');
+    expect(destinoSeguro('/productos/remera?color=3#talles')).toBe('/productos/remera?color=3#talles');
   });
   it.each([
     'https://evil.com',

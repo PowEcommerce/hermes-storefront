@@ -48,5 +48,8 @@ export function mensajeDeErrorDeUrl(codigo: unknown): string | null {
     : null;
 }
 
+/** La API no contestó, está caída o saturada: en un rato anda. No dice nada sobre lo que se pidió. */
+export const esPasajero = (e: unknown) => isHermesApiError(e) && (e.status === 0 || e.status === 429 || e.status >= 500);
+
 /** true si el error es un 404 de la API (producto/categoría inexistente, app apagada). */
 export const esNoEncontrado = (e: unknown) => isHermesApiError(e) && e.status === 404;
