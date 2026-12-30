@@ -8,16 +8,18 @@
 // un «Armá tu bloque» con foto de fondo, a ancho completo), es el HERO: lleva `data-hero` y sube debajo del header,
 // que se vuelve transparente encima (ver components/header).
 //
-// Para sumar o pisar un tipo: <PageBlocks components={{ 'PageBlock::ShopTheLook': MiShop }} />.
+// Para sumar o pisar un tipo: <PageBlocks components={{ 'PageBlock::KitlookCarousel': MiKit }} />.
 import type { ComponentType } from 'react';
 import type { NormalizedBlock, NormalizedPageBlocks, PageBlockType, SkuProduct } from '@hermesecommerce/storefront';
 import { comoCanvas, type TIPO_CANVAS } from '@/lib/canvas';
 import type { ProductsByCategory } from '@/lib/content';
+import { leerShopTheLook, TIPO_SHOP_THE_LOOK } from '@/lib/shop-the-look';
 import { BannerBlock } from './BannerBlock';
 import { BannerButtonBlock } from './BannerButtonBlock';
 import { CanvasBlock, canvasComoHero, canvasParaDibujar } from './CanvasBlock';
 import { CarouselBlock } from './CarouselBlock';
 import { RichTextBlock } from './RichTextBlock';
+import { ShopTheLookBlock } from './ShopTheLookBlock';
 import { SkuCarouselBlock, skuCarouselHasProducts } from './SkuCarouselBlock';
 import { VideoBlock } from './VideoBlock';
 import type { BlockProps } from './shared';
@@ -44,6 +46,7 @@ export const BLOCKS: BlockComponents = {
   'PageBlock::SkuCarousel': as(SkuCarouselBlock),
   'PageBlock::Video': as(VideoBlock),
   'PageBlock::Canvas': CanvasBlock as unknown as ComponentType<AnyBlockProps>,
+  'PageBlock::ShopTheLook': ShopTheLookBlock,
 };
 
 /**
@@ -61,6 +64,16 @@ const XS: Record<number, string> = {
 const MD: Record<number, string> = {
   1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4', 5: 'md:col-span-5', 6: 'md:col-span-6',
   7: 'md:col-span-7', 8: 'md:col-span-8', 9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
+};
+
+/**
+ * Cómo nombra el editor a cada bloque (PuenteDelEditor): por su id o, en el
+ * borrador de una categoría, por su lugar en la lista (`preview_index`, que
+ * sólo viene ahí: un bloque sin guardar todavía no tiene id).
+ */
+const marcaDelEditor = (b: NormalizedBlock) => {
+  const lugar = (b as { preview_index?: unknown }).preview_index;
+  return typeof lugar === 'number' ? { 'data-block-index': lugar } : { 'data-block-id': b.id };
 };
 
 const DEV = process.env.NODE_ENV !== 'production';
@@ -101,11 +114,12 @@ export function PageBlocks({
 }) {
   const registro = { ...BLOCKS, ...components };
   // Un carrusel de SKUs sin productos (sin stock, o el endpoint no respondió) y
-  // un «Armá tu bloque» sin nada para mostrar no ocupan lugar; y una sección que
-  // queda vacía, tampoco.
+  // un «Armá tu bloque» o un «Shop the Look» sin nada para mostrar no ocupan
+  // lugar; y una sección que queda vacía, tampoco.
   const seDibuja = (b: NormalizedBlock) => {
     if (components?.[b.type]) return true;
     if (b.type === 'PageBlock::SkuCarousel') return skuCarouselHasProducts(b, products);
+    if (b.type === TIPO_SHOP_THE_LOOK) return leerShopTheLook(b) !== null;
     const canvas = comoCanvas(b);
     return !canvas || canvasParaDibujar(canvas, { products, productsByCategory }) !== null;
   };
@@ -130,7 +144,7 @@ export function PageBlocks({
             {s.blocks.map((b) => {
               const C = registro[b.type];
               return (
-                <div key={b.id} className={`min-w-0 ${XS[b.span.xs] ?? XS[12]} ${MD[b.span.md] ?? MD[12]}`} data-block-id={b.id}>
+                <div key={b.id} className={`min-w-0 ${XS[b.span.xs] ?? XS[12]} ${MD[b.span.md] ?? MD[12]}`} {...marcaDelEditor(b)}>
                   {C ? (
                     <C block={b} priority={b.order === 1} products={products} productsByCategory={productsByCategory} />
                   ) : (

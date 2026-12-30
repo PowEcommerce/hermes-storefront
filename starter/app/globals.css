@@ -78,4 +78,10 @@ a[href] img:not([draggable='true']) {
   .prose-html :where(a) {
     @apply underline;
   }
+  .prose-html :where(h1, h2, h3, h4) {
+    @apply mt-6 mb-2 font-semibold;
+  }
+  .prose-html :where(img, iframe) {
+    @apply max-w-full;
+  }
 }

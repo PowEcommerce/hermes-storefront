@@ -22,7 +22,7 @@ describe('sanitizarHtml (RichText del backoffice)', () => {
       LINKS,
     );
     expect(html).toBe(
-      '<p><a href="/categoria/denim">propio</a> <a href="https://www.instagram.com/mimarca" target="_blank" rel="noopener noreferrer">ig</a></p>',
+      '<p><a href="/categorias/denim">propio</a> <a href="https://www.instagram.com/mimarca" target="_blank" rel="noopener noreferrer">ig</a></p>',
     );
   });
 

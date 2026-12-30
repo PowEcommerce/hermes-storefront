@@ -34,7 +34,7 @@ describe('«Armá tu bloque» en la página', () => {
     expect(h).toMatch(/<h2 data-texto="xl">Llegó el invierno<\/h2>/);
     expect(h).toMatch(/<p data-texto="m" style="--pieza-color:#334455">Abrigos, buzos\ny botas\.<\/p>/);
     expect(h).toMatch(/style="--x:1;--y:1;--w:7;--h:3;--capa:1"/);
-    expect(h).toMatch(/<a [^>]*href="\/categoria\/camperas"[^>]*>Ver camperas<\/a>/);
+    expect(h).toMatch(/<a [^>]*href="\/categorias\/camperas"[^>]*>Ver camperas<\/a>/);
     expect(h).toMatch(/target="_blank" rel="noopener noreferrer"/);
     expect(h).toContain('id="invierno"');
     // Un solo slide: sin carrusel ni botón de pausa.
@@ -108,7 +108,7 @@ describe('los productos del bloque', () => {
   it('elegidos a mano: en su orden, sin los agotados ni los que no tienen foto, y hasta el tope', async () => {
     const products = [porSku('A'), porSku('B', { total_stock: 0 }), porSku('C', { image_url: null }), porSku('D'), porSku('E')];
     const h = await dibujar(conCanvas([[{ ...productos, skus: ['D', 'A', 'B', 'C', 'E'], limit: 2 }]]), { products });
-    expect([...h.matchAll(/<li.*?href="\/producto\/([\w-]+)"/g)].map((m) => m[1])).toEqual(['producto-d', 'producto-a']);
+    expect([...h.matchAll(/<li.*?href="\/productos\/([\w-]+)"/g)].map((m) => m[1])).toEqual(['producto-d', 'producto-a']);
   });
 
   it('de una categoría, con la tarjeta de la tienda', async () => {
@@ -196,8 +196,8 @@ describe('los productos del bloque', () => {
 describe('tiposQueDibuja', () => {
   it('sale del registro, con los componentes propios de la tienda', () => {
     expect(tiposQueDibuja()).toEqual(expect.arrayContaining(['PageBlock::Banner', 'PageBlock::SkuCarousel', 'PageBlock::Canvas']));
-    expect(tiposQueDibuja()).not.toContain('PageBlock::ShopTheLook');
-    expect(tiposQueDibuja({ 'PageBlock::ShopTheLook': () => null })).toContain('PageBlock::ShopTheLook');
+    expect(tiposQueDibuja()).not.toContain('PageBlock::KitlookCarousel');
+    expect(tiposQueDibuja({ 'PageBlock::KitlookCarousel': () => null })).toContain('PageBlock::KitlookCarousel');
     expect(tiposQueDibuja({ 'PageBlock::Video': undefined })).not.toContain('PageBlock::Video');
   });
 });
