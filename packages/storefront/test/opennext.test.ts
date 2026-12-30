@@ -171,7 +171,7 @@ describe('hermesCache', () => {
   it('apagada desde el hosting: no usa ni guarda copias, y vuelve sola', async () => {
     await incrementalCache.set('/index', pagina('v1'));
     masTarde(11_000);
-    const prendida = hosting.estados.getMockImplementation()!;
+    const prendida = hosting.estados.getMockImplementation() as (t: string[]) => Promise<unknown>;
     hosting.estados.mockResolvedValue(null);
     expect(await html('/index')).toBeNull();
     await incrementalCache.set('/index', pagina('v2'));
@@ -352,7 +352,7 @@ describe('el hosting no contesta', () => {
     for (let i = 0; i < 5; i++) expect(await ver(i)).toBeGreaterThan(500);
     for (let i = 5; i < 15; i++) expect(await ver(i)).toBeLessThan(100);
     // La sonda también tiene que volver rápido.
-    const estados = hosting.estados.getMockImplementation()!;
+    const estados = hosting.estados.getMockImplementation() as (t: string[]) => Promise<unknown>;
     hosting.estados.mockImplementation(async (t: string[]) => (await lento(), estados(t)));
     const ahora = Date.now();
     const reloj = vi.spyOn(Date, 'now');
