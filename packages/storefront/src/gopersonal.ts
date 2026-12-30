@@ -286,8 +286,8 @@ export interface LoadGoPersonalOptions {
 }
 
 type Llamada = (sdk: GoPersonalSdk) => void;
-/** `contenido`: pide el contenido de una página (de ésas vale sólo la última). */
-type EnCola = { fn: Llamada; contenido: boolean };
+/** `pagina`: pide el contenido de esa página (de ésas vale sólo la última). */
+type EnCola = { fn: Llamada; pagina?: { direccion: string | null } };
 
 /** Tope de la cola mientras carga el SDK (lo viejo se descarta). */
 const TOPE_COLA = 50;
@@ -325,7 +325,7 @@ function correr(fn: Llamada, sdk: GoPersonalSdk) {
 }
 
 /** Corre `fn` con el SDK ya cargado, o la encola hasta que cargue. */
-function conSdk(fn: Llamada, contenido = false): void {
+function conSdk(fn: Llamada, pagina?: EnCola['pagina']): void {
   try {
     const w = ventana();
     if (!w) return;
@@ -333,8 +333,8 @@ function conSdk(fn: Llamada, contenido = false): void {
     if (estado.fase === 'failed') return;
     // El contenido de una página que ya se dejó no se pide: al salir todo
     // junto, si la vieja contesta última, borra lo de la actual.
-    if (contenido) estado.cola = estado.cola.filter((x) => !x.contenido);
-    estado.cola.push({ fn, contenido });
+    if (pagina) estado.cola = estado.cola.filter((x) => !x.pagina);
+    estado.cola.push({ fn, pagina });
     if (estado.cola.length > TOPE_COLA) estado.cola.splice(0, estado.cola.length - TOPE_COLA);
   } catch {
     // nunca tira
@@ -346,6 +346,13 @@ function vaciarCola(sdk: GoPersonalSdk) {
   for (const { fn } of pendientes) correr(fn, sdk);
 }
 
+/** Suelta lo pendiente de la página que se dejó: el `unknown` en espera y lo encolado. */
+function soltarPaginaAnterior(direccion: string | null): void {
+  if (estado.espera !== null) clearTimeout(estado.espera);
+  estado.espera = null;
+  estado.cola = estado.cola.filter((x) => !x.pagina || x.pagina.direccion === direccion);
+}
+
 /**
  * Pide el contenido de una página: UNA vez por vista. Cada pedido borra lo que
  * mostró el anterior, así que `unknown` (lo que se deduce de una dirección que
@@ -355,11 +362,12 @@ function pedirContenido(pageType: string, contexto: Record<string, unknown>): vo
   try {
     const w = ventana();
     if (!w) return;
-    if (estado.espera !== null) clearTimeout(estado.espera);
-    estado.espera = null;
-    const pedir = () =>
-      conSdk((sdk) => sdk.getContentByContext(pageType, { ...contexto, singlePage: true }), true);
     const direccion = w.location?.pathname ?? null;
+    soltarPaginaAnterior(direccion);
+    const pedir = () =>
+      conSdk((sdk) => sdk.getContentByContext(pageType, { ...contexto, singlePage: true }), {
+        direccion,
+      });
     if (pageType !== 'unknown') {
       estado.conocida = direccion;
       return pedir();
@@ -440,13 +448,19 @@ export function loadGoPersonal(
 /**
  * El contenido personalizado de una página (`getContentByContext`). Para la
  * home, categorías, búsqueda y checkout; usá
- * `goPersonalContextFor(pathname, ROUTES)`. Con `null` no hace nada.
+ * `goPersonalContextFor(pathname, ROUTES)`. Con `null` no pide nada: sólo
+ * suelta lo que quedaba pendiente de la página anterior.
  *
  * `unknown` espera un momento y no sale si la página dice cuál es (ficha,
  * carrito, u otro `goPersonalPage`): cada pedido borra el contenido anterior.
  */
 export function goPersonalPage(ctx: GoPersonalContext | null): void {
-  if (!ctx?.pageType) return;
+  if (!ctx?.pageType) {
+    // La ficha o el carrito: lo piden ellos, quizás un rato después.
+    const w = ventana();
+    if (w) soltarPaginaAnterior(w.location?.pathname ?? null);
+    return;
+  }
   const { pageType, ...resto } = ctx;
   pedirContenido(String(pageType), resto);
 }

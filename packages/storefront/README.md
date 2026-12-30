@@ -177,7 +177,7 @@ import { loadGoPersonal, goPersonalPage, goPersonalContextFor, consumeGoPersonal
 useEffect(() => loadGoPersonal(clientId), [clientId]);
 useEffect(() => {
   consumeGoPersonalIdentity();
-  goPersonalPage(goPersonalContextFor(pathname, ROUTES)); // ROUTES: las funciones con las que armás los links
+  goPersonalPage(goPersonalContextFor(pathname, ROUTES)); // ROUTES: las funciones con las que armás los links (desde la 0.8.0)
 }, [pathname, q]); // q = useSearchParams().get('q'): otra búsqueda es otra vista
 
 // app/gp-firebase.js/route.ts — el service worker de push en la raíz del dominio
@@ -205,6 +205,8 @@ mostró el anterior, así que:
   checkout }`. `product` y `category` son la función que arma el link
   (``(slug) => `/${slug}/p` ``) o el prefijo (`'/productos/'`). Sin rutas reconoce
   las de los templates: `/productos/` y `/categorias/`, y también en singular.
+  **Hasta la 0.7.0** sólo acepta prefijos, y sin rutas reconoce sólo las
+  singulares: ahí pasale `{ product: ROUTES.product(''), category: ROUTES.category('') }`.
 - En la ficha y en el carrito devuelve `null`: ahí la llamada la hacen
   `trackGoPersonalProductView` y `trackGoPersonalCart`.
 - Si la dirección no dice qué página es (productos y categorías en la raíz),

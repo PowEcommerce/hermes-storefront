@@ -1362,7 +1362,7 @@ Lo que tiene que hacer la tienda (el starter ya lo trae, ver
 
 | Momento | Atajo |
 |---|---|
-| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname, ROUTES))`, con las rutas de tu tienda: sin ellas, una ruta que no sea la de los templates sale como `unknown` |
+| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname, ROUTES))`, con las rutas de tu tienda: sin ellas, una ruta que no sea la de los templates sale como `unknown`. Las funciones se aceptan desde `@hermesecommerce/storefront` 0.8.0; antes, los prefijos: `{ product: ROUTES.product(''), category: ROUTES.category('') }` |
 | Vista de producto (PDP) | `trackGoPersonalProductView(producto.id)` |
 | Agregar al carrito | `trackGoPersonalAddToCart({ productId, quantity, price })` (precio unitario en pesos) |
 | Cambiar cantidad / quitar | `trackGoPersonalQuantityChange({ productId, from, to, price })` |

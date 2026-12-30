@@ -332,6 +332,43 @@ describe('SDK en el navegador', () => {
       },
     );
 
+    it('al pasar a una ficha que tarda, no sale el unknown de la página anterior', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      await n.cargar();
+      vi.useFakeTimers();
+      ir(n, '/pages/envios');
+      vi.advanceTimersByTime(100);
+      ir(n, '/productos/remera'); // null: la ficha pide el suyo cuando llega
+      vi.advanceTimersByTime(2000);
+      expect(contenidos(n)).toEqual([]);
+      trackGoPersonalProductView(1);
+      expect(contenidos(n)).toEqual(['product_detail']);
+    });
+
+    it.each([
+      ['/pages/envios', 'una página que no se reconoce'],
+      ['/productos/remera', 'una ficha que tarda'],
+    ])('el SDK carga justo después de pasar de la home a %s (%s): la home no sale', async (ruta) => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      ir(n, '/');
+      ir(n, ruta);
+      await n.cargar();
+      expect(contenidos(n)).toEqual([]);
+    });
+
+    it('la ficha que habló antes que el layout no se pierde de la cola', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      ir(n, '/');
+      n.w.location = { pathname: '/productos/remera' };
+      trackGoPersonalProductView(1);
+      ir(n, '/productos/remera');
+      await n.cargar();
+      expect(contenidos(n)).toEqual(['product_detail']);
+    });
+
     it('si se navega antes de que cargue el SDK, sólo sale la última página', async () => {
       const n = navegador();
       loadGoPersonal('cli_1');
