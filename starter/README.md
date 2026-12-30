@@ -91,7 +91,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | Ruta | Qué hace | Render |
 |---|---|---|
 | `/` | Los **page blocks** de la home (`content.home()`); si la marca no tiene ninguno, banner de la marca + destacados (`catalog.products`) | estático + ISR (tags `home-page-blocks`, `products`…) |
-| `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | prerender de las publicadas + ISR (tags `landings`, `landing-<slug>`) |
+| `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | ISR: se arma en la primera visita (tags `landings`, `landing-<slug>`). Despublicada con destino, redirige ahí |
 | `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | dinámico, datos cacheados por tags |
 | `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | dinámico, datos cacheados por tags |
 | `/productos/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
