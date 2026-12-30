@@ -3,10 +3,10 @@ import type { SearchSuggestions } from '@hermesecommerce/storefront';
 import { hrefDeCategoria, panelVacio, partesResaltadas, sugerenciasDelPanel } from '@/lib/buscador';
 
 describe('buscador inteligente: lógica del panel', () => {
-  it('las categorías de la API van a /categoria/<slug> de la tienda', () => {
-    expect(hrefDeCategoria({ slug: 'remeras' })).toBe('/categoria/remeras');
-    expect(hrefDeCategoria({ url: '/categorias/remeras-musculosas' })).toBe('/categoria/remeras-musculosas');
-    expect(hrefDeCategoria({ url: '/categoria/jeans?x=1' })).toBe('/categoria/jeans');
+  it('las categorías de la API van a /categorias/<slug>', () => {
+    expect(hrefDeCategoria({ slug: 'remeras' })).toBe('/categorias/remeras');
+    expect(hrefDeCategoria({ url: '/categorias/remeras-musculosas' })).toBe('/categorias/remeras-musculosas');
+    expect(hrefDeCategoria({ url: '/categoria/jeans?x=1' })).toBe('/categorias/jeans');
     expect(hrefDeCategoria({ url: '/sale' })).toBe('/sale');
     expect(hrefDeCategoria({ url: 'https://otro.test/x' })).toBeNull();
     expect(hrefDeCategoria({})).toBeNull();
@@ -39,7 +39,7 @@ describe('buscador inteligente: lógica del panel', () => {
     ).toEqual({
       minCaracteres: 3,
       masBuscado: ['malla'],
-      destacadas: { titulo: 'Destacadas', items: [{ nombre: 'Denim', href: '/categoria/denim' }] },
+      destacadas: { titulo: 'Destacadas', items: [{ nombre: 'Denim', href: '/categorias/denim' }] },
     });
   });
 
@@ -58,7 +58,7 @@ describe('buscador inteligente: lógica del panel', () => {
       explain: null,
     } as unknown as SearchSuggestions);
     expect(r.terms).toEqual([{ term: 'remera', highlight: [0, 3] }]);
-    expect(r.categories).toEqual([{ term: 'remeras', href: '/categoria/remeras', highlight: null }]);
+    expect(r.categories).toEqual([{ term: 'remeras', href: '/categorias/remeras', highlight: null }]);
     expect(r.products).toHaveLength(5);
     expect(r.products[0]).toMatchObject({ pg_id: 1, position: 1, slug: 'p-1', title: 'Producto 1' });
     expect(r.redirect).toBe('/pages/gift-card');

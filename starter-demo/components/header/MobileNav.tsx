@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { User, X } from 'lucide-react';
 import { useBloquearScroll, useCerrarConEscape } from '@/lib/hooks';
 import type { CategoriaDelMenu, MarcaDelHeader } from './HeaderBar';
+import { ROUTES } from '@/lib/links';
 import styles from './MobileNav.module.css';
 
 /**
@@ -40,7 +41,7 @@ export function MobileNav({
       <nav className={styles.lista} aria-label="Categorías">
         {categorias.map((c) => (
           <div key={c.id} className={styles.grupo}>
-            <Link href={`/categoria/${c.slug}`} className={styles.tile} onClick={onClose} tabIndex={tab}>
+            <Link href={ROUTES.category(c.slug)} className={styles.tile} onClick={onClose} tabIndex={tab}>
               {c.image && (
                 <span className={styles.foto}>
                   <img src={c.image} alt="" loading="lazy" decoding="async" />
@@ -52,7 +53,7 @@ export function MobileNav({
               <ul className={styles.hijas}>
                 {c.children.map((h) => (
                   <li key={h.id || h.slug}>
-                    <Link href={`/categoria/${h.slug}`} onClick={onClose} tabIndex={tab}>
+                    <Link href={ROUTES.category(h.slug)} onClick={onClose} tabIndex={tab}>
                       {h.name}
                     </Link>
                   </li>

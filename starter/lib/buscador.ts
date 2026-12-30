@@ -9,6 +9,7 @@
 // componentes y los tests.
 import type { SearchConfig, SearchSuggestions } from '@hermesecommerce/storefront';
 import { cardFromBuscador, type ProductCardData } from './catalog';
+import { ROUTES } from './links';
 
 /** Desde cuántas letras se piden sugerencias si el panel no lo dice. */
 export const MIN_CARACTERES = 2;
@@ -17,15 +18,14 @@ export const MIN_CARACTERES = 2;
 export const RUTA_SUGERENCIAS = '/api/buscador/sugerencias';
 
 /**
- * El link de una categoría del buscador. La API manda la URL del sitio de la
- * marca (`/categorias/remeras`); en esta tienda las categorías viven en
- * `/categoria/<slug>`.
+ * El link de una categoría del buscador: `/categorias/<slug>`. La API manda el
+ * slug o la URL del sitio de la marca.
  */
 export function hrefDeCategoria(c: { url?: string | null; slug?: string | null }): string | null {
-  if (c.slug) return `/categoria/${encodeURIComponent(c.slug)}`;
+  if (c.slug) return ROUTES.category(c.slug);
   const url = c.url ?? '';
   const m = url.match(/^\/categorias?\/([^/?#]+)/);
-  if (m) return `/categoria/${m[1]}`;
+  if (m) return `/categorias/${m[1]}`;
   return url.startsWith('/') ? url : null;
 }
 

@@ -32,7 +32,7 @@ vi.mock('../components/Reviews', () => ({ Reviews: () => null, getResenas: async
 const api = vi.hoisted(() => ({
   config: { get: vi.fn() },
   cart: { get: vi.fn(), addLine: vi.fn(), updateLine: vi.fn(), removeLine: vi.fn() },
-  catalog: { product: vi.fn(), changeVariant: vi.fn(), updateVariant: vi.fn(), products: vi.fn(), filters: vi.fn(), related: vi.fn(), searchEnabled: vi.fn(), search: vi.fn() },
+  catalog: { categories: vi.fn(), product: vi.fn(), changeVariant: vi.fn(), updateVariant: vi.fn(), products: vi.fn(), filters: vi.fn(), related: vi.fn(), searchEnabled: vi.fn(), search: vi.fn() },
 }));
 vi.mock('../lib/hermes', () => ({ hermes: api }));
 
@@ -43,8 +43,8 @@ import { MedirCompra } from '../app/checkout/vuelta/MedirCompra';
 import { cambiarCantidad } from '../app/carrito/actions';
 import CarritoPage from '../app/carrito/page';
 import BuscarPage from '../app/buscar/page';
-import FichaPage from '../app/producto/[slug]/page';
-import CategoriaPage from '../app/categoria/[slug]/page';
+import FichaPage from '../app/productos/[slug]/page';
+import { Plp } from '../components/plp/Plp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- props y eventos de cualquier forma
 type Suelto = Record<string, any>;
@@ -158,12 +158,12 @@ describe('MedirTermino (search)', () => {
 
 describe('MedirListado (select_item)', () => {
   /** Un toque en la tarjeta de la variante `id`. */
-  const tocar = (nodos: Nodo[], id: string | null, enBoton = false) => {
+  const tocar = (nodos: Nodo[], id: string | null, enBoton = false, despues = true) => {
     const tarjeta = { getAttribute: () => id };
     const link = { closest: () => (id ? tarjeta : null) };
     const target = { closest: (s: string) => (s === 'button' ? (enBoton ? {} : null) : link) };
     nodos.find((n) => n.props?.onClick)!.props!.onClick({ target });
-    vi.runAllTimers();
+    if (despues) vi.runAllTimers();
   };
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
@@ -173,6 +173,13 @@ describe('MedirListado (select_item)', () => {
     tocar(nodos, '20');
     expect(eventos()).toEqual(['select_item']);
     expect(capa()[1].ecommerce).toMatchObject({ item_list_id: 'c', items: [{ item_id: '20', index: 1 }] });
+  });
+
+  it('sale después del toque, no durante: los tags no demoran el cambio de página', () => {
+    tocar(dibujar(MedirListado, { evento: lista([1]), children: null }), '10', false, false);
+    expect(capa()).toEqual([]);
+    vi.runAllTimers();
+    expect(eventos()).toEqual(['select_item']);
   });
 
   it('un botón de la tarjeta, otro link o uno que no está en el listado: nada', () => {
@@ -277,14 +284,21 @@ describe('qué mide cada página', () => {
   const pagina = (P: unknown, params: object, searchParams: object = {}) =>
     (P as (p: object) => Promise<unknown>)({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) });
 
+  const CategoriaPage = async ({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) =>
+    Plp({ slug: (await params).slug, pagina: Number((await searchParams).page ?? 1), searchParams: {} });
+
   const COLORES = [{ id: 7, description: 'ROJO', stock: 1 }, { id: 8, description: 'AZUL', stock: 1 }];
   beforeEach(() => {
     api.catalog.product.mockResolvedValue({
-      ...producto(1), categories: [{ id: 1, name: 'Remeras', slug: 'remeras' }], pictures: [], choices: [],
+      ...producto(1), categories: [{ id: 1, name: 'Remeras', slug: 'remeras-todo' }], pictures: [], choices: [],
       main_property: { type: 'Color', name: 'Color', option_id: 7, available_options: COLORES },
     });
     api.catalog.changeVariant.mockResolvedValue({ variant_id: 99, non_formatted_price: 800, non_formatted_special_price: 600, has_special_price: true });
     api.catalog.updateVariant.mockResolvedValue(null);
+    // La categoría es la última de la miga que no sea «Ver todo».
+    api.catalog.categories.mockResolvedValue({
+      categories: [{ name: 'Ropa', slug: 'ropa', children: [{ name: 'Remeras', slug: 'remeras', children: [{ name: 'Ver todo', slug: 'remeras-todo' }] }] }],
+    });
     api.catalog.related.mockResolvedValue(null);
     api.catalog.filters.mockResolvedValue(null);
     api.catalog.searchEnabled.mockResolvedValue(false);

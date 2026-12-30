@@ -7,6 +7,7 @@
 //   precio 16/400 (en oferta: el precio en color de oferta y el de lista tachado)
 import Link from 'next/link';
 import type { ProductCardData } from '@/lib/catalog';
+import { ROUTES } from '@/lib/links';
 import styles from './ProductCard.module.css';
 
 export function ProductGrid({ products, primeraFila = 0 }: { products: ProductCardData[]; primeraFila?: number }) {
@@ -39,7 +40,7 @@ export function ProductCard({
   /** 'chica': la de los carruseles en celular (textos un paso más chicos). */
   variante?: 'chica';
 }) {
-  const href = `/producto/${p.slug}`;
+  const href = ROUTES.product(p.slug);
   const cucardas = [...(p.discount ? [`${p.discount}% OFF`] : []), ...p.badges];
   return (
     <article className={`${styles.card} ${variante === 'chica' ? styles.chica : ''}`}>

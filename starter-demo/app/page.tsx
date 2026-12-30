@@ -5,18 +5,52 @@
 // y las categorías. Página estática con ISR: los fetch salen con los tags/TTL
 // de la spec (`home-page-blocks` 60 s, `products`…) y el webhook
 // storefront/revalidate la regenera cuando se guarda algo en el backoffice.
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { hermes } from '@/lib/hermes';
 import { getBrand } from '@/lib/brand';
 import { cardFromListado } from '@/lib/catalog';
 import { categoryProductsForBlocks, getHomeBlocks, productsForBlocks } from '@/lib/content';
+import { organizacionJsonLd, sitioJsonLd } from '@/lib/jsonld';
+import { metadatos, origenCanonico } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 import { ProductCard } from '@/components/ProductCard';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 import { FilaDeProductos } from '@/components/blocks/FilaDeProductos';
+import { ROUTES } from '@/lib/links';
 import styles from './home.module.css';
 
 const DESTACADOS = 12;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand();
+  return metadatos({ ruta: '/', titulo: brand.name, descripcion: `Tienda online de ${brand.name}` });
+}
+
+/** La marca (Organization, con sus redes) y el sitio, para los buscadores. */
+async function DatosDeLaMarca() {
+  const origen = origenCanonico();
+  const [brand, footer] = await Promise.all([
+    getBrand(),
+    hermes.api.GET('/api/v2/settings/footer').catch(() => null),
+  ]);
+  const b = footer?.data.brand;
+  return (
+    <>
+      <JsonLd
+        datos={organizacionJsonLd({
+          nombre: brand.name,
+          origen,
+          logo: brand.logo,
+          telefono: b?.phone,
+          redes: [b?.instagram, b?.facebook],
+        })}
+      />
+      <JsonLd datos={sitioJsonLd(brand.name, origen)} />
+    </>
+  );
+}
 
 export default async function Home() {
   const [page, brand] = await Promise.all([getHomeBlocks(), getBrand()]);
@@ -24,13 +58,19 @@ export default async function Home() {
     const [products, productsByCategory] = await Promise.all([productsForBlocks(page), categoryProductsForBlocks(page)]);
     return (
       <>
+        <DatosDeLaMarca />
         {/* El h1 de la home: los bloques del backoffice traen h2. */}
         <h1 className="ui-solo-lectores">{brand.name}</h1>
         <PageBlocks page={page} products={products} productsByCategory={productsByCategory} />
       </>
     );
   }
-  return <HomeSinBloques nombre={brand.name} />;
+  return (
+    <>
+      <DatosDeLaMarca />
+      <HomeSinBloques nombre={brand.name} />
+    </>
+  );
 }
 
 async function HomeSinBloques({ nombre }: { nombre: string }) {
@@ -55,7 +95,7 @@ async function HomeSinBloques({ nombre }: { nombre: string }) {
           <p className={styles.kicker}>Nueva temporada</p>
           <h1 className={styles.titulo}>{nombre}</h1>
           {primera && (
-            <Link href={`/categoria/${primera.slug}`} className={`ui-boton ui-boton--blanco ${styles.boton}`}>
+            <Link href={ROUTES.category(primera.slug!)} className={`ui-boton ui-boton--blanco ${styles.boton}`}>
               Ver {primera.name} <ArrowRight size={20} strokeWidth={1.5} />
             </Link>
           )}
@@ -68,7 +108,7 @@ async function HomeSinBloques({ nombre }: { nombre: string }) {
             titulo={<h2 className="ui-t-h2">Destacados</h2>}
             extra={
               primera ? (
-                <Link href={`/categoria/${primera.slug}`} className="ui-enlace ui-t-cuerpo">
+                <Link href={ROUTES.category(primera.slug!)} className="ui-enlace ui-t-cuerpo">
                   Ver todo
                 </Link>
               ) : null
@@ -91,7 +131,7 @@ async function HomeSinBloques({ nombre }: { nombre: string }) {
               const img = foto(c);
               return (
                 <li key={c.id}>
-                  <Link href={`/categoria/${c.slug}`} className={styles.tile}>
+                  <Link href={ROUTES.category(c.slug!)} className={styles.tile}>
                     <span className={styles.tileFoto}>{img && <img src={img} alt="" loading="lazy" decoding="async" />}</span>
                     <span className={styles.tileNombre}>{c.name}</span>
                   </Link>

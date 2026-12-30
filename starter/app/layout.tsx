@@ -12,8 +12,9 @@ import './globals.css';
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
   return {
-    title: { default: brand.name, template: `%s · ${brand.name}` },
-    description: `Tienda online de ${brand.name}`,
+    // Para las páginas que no van a los buscadores (carrito, cuenta…). Las demás
+    // arman lo suyo, canonical y Open Graph incluidos, con lib/seo.ts.
+    title: { default: brand.name, template: `%s | ${brand.name}` },
   };
 }
 

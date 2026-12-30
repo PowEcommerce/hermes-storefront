@@ -8,7 +8,7 @@ import { trackSearch, trackSearchClick } from '@hermesecommerce/storefront/searc
  * búsqueda (`search`, origin `page`) al mostrarse y un `detail-page-view` al
  * hacer clic en un producto, con el `attribution_token` de la búsqueda (el
  * SDK lo guarda para atribuirle el carrito y la compra). Envuelve la grilla
- * sin tocar las tarjetas: escucha los clics en los links a /producto/<slug>.
+ * sin tocar las tarjetas: escucha los clics en los links a /productos/<slug>.
  */
 export function MedirBusqueda({
   termino,
@@ -41,7 +41,7 @@ export function MedirBusqueda({
       onClickCapture={(e) => {
         if (!attributionToken) return;
         const link = (e.target as HTMLElement).closest?.('a[href]');
-        const ruta = link?.getAttribute('href')?.match(/^\/producto\/([^/?#]+)/);
+        const ruta = link?.getAttribute('href')?.match(/^\/productos\/([^/?#]+)/);
         if (!ruta) return;
         const slug = decodeURIComponent(ruta[1]);
         const p = productos.find((x) => x.slug === slug);

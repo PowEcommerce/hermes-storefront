@@ -2,10 +2,12 @@
 // /info/<path>, con el HTML de la marca SANITIZADO en el servidor.
 // Cacheadas con los tags `static_contents` / `static-content-<path>`.
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { hermes } from '@/lib/hermes';
+import { rutaDeEstatica } from '@/lib/estaticas';
 import { linkOptions } from '@/lib/links';
+import { noEncontrada } from '@/lib/no-encontrada';
 import { sanitizarHtml } from '@/lib/sanitize';
+import { metadatos, textoPlano } from '@/lib/seo';
 
 /** null = no existe (404); un 5xx se tira para no cachear un "no existe" falso. */
 const estatica = (path: string) => hermes.content.staticContent(path);
@@ -13,13 +15,18 @@ const estatica = (path: string) => hermes.content.staticContent(path);
 export async function generateMetadata({ params }: PageProps<'/info/[path]'>): Promise<Metadata> {
   const { path } = await params;
   const p = await estatica(path).catch(() => null);
-  return { title: p?.title || path, description: p?.description ?? undefined };
+  if (!p) return { title: path };
+  return metadatos({
+    ruta: rutaDeEstatica(path),
+    titulo: p.title || path,
+    descripcion: p.description || textoPlano(p.html_content),
+  });
 }
 
-export default async function EstaticaPage({ params }: PageProps<'/info/[path]'>) {
+export default async function EstaticaPage({ params, searchParams }: PageProps<'/info/[path]'>) {
   const { path } = await params;
   const p = await estatica(path);
-  if (!p) notFound();
+  if (!p) return noEncontrada(rutaDeEstatica(path), searchParams);
   const html = sanitizarHtml(p.html_content, linkOptions());
   return (
     <article className="ui-pagina">

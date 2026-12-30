@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ProductCardData } from '@/lib/catalog';
+import { ROUTES } from '@/lib/links';
 
 export function ProductGrid({ products }: { products: ProductCardData[] }) {
   if (!products.length) return <p className="py-10 text-center text-muted-fg">No hay productos para mostrar.</p>;
@@ -16,7 +17,7 @@ export function ProductGrid({ products }: { products: ProductCardData[] }) {
 
 export function ProductCard({ product: p }: { product: ProductCardData }) {
   return (
-    <Link href={`/producto/${p.slug}`} className="group block">
+    <Link href={ROUTES.product(p.slug)} className="group block">
       <div className="relative aspect-[3/4] overflow-hidden rounded-brand bg-muted">
         {p.image && (
           <img src={p.image} alt={p.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />

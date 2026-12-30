@@ -3,9 +3,11 @@
 // muda a esta tienda conserva el SEO y los links sin redirects.
 // Datos con tags `landings` + `landing-<slug>` (purgados al guardar).
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { hermes } from '@/lib/hermes';
 import { categoryProductsForBlocks, getLanding, productsForBlocks } from '@/lib/content';
+import { ROUTES } from '@/lib/links';
+import { noEncontrada } from '@/lib/no-encontrada';
+import { metadatos } from '@/lib/seo';
 import { PageBlocks } from '@/components/blocks/PageBlocks';
 
 /** Las landings publicadas se prerenderizan (son pocas); una nueva se genera al primer pedido. */
@@ -23,18 +25,20 @@ export async function generateMetadata({ params }: PageProps<'/pages/[slug]'>): 
   const { slug } = await params;
   const l = await getLanding(slug).catch(() => null);
   if (!l) return { title: slug };
-  return {
-    title: l.seo_title || l.title || slug,
-    description: l.seo_description ?? undefined,
-    openGraph: l.seo_image ? { images: [l.seo_image] } : undefined,
-  };
+  return metadatos({
+    ruta: ROUTES.landing(slug),
+    titulo: l.seo_title || l.title || slug,
+    descripcion: l.seo_description,
+    imagen: l.seo_image,
+  });
 }
 
 export default async function LandingPage({ params }: PageProps<'/pages/[slug]'>) {
   const { slug } = await params;
-  // 404 → notFound(); un 5xx se tira (error.tsx) para no cachear un "no existe" falso.
+  // Un 5xx se tira (error.tsx) para no cachear un "no existe" falso. Sin
+  // `searchParams`: leerlos volvería dinámica esta página, que sale de la caché.
   const landing = await getLanding(slug);
-  if (!landing) notFound();
+  if (!landing) return noEncontrada(ROUTES.landing(slug));
   const [products, productsByCategory] = await Promise.all([
     productsForBlocks(landing.blocks),
     categoryProductsForBlocks(landing.blocks),

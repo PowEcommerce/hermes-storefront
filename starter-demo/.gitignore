@@ -8,3 +8,5 @@ next-env.d.ts
 .vercel
 .open-next
 .wrangler
+.hermes/build/
+.hermes/logs/

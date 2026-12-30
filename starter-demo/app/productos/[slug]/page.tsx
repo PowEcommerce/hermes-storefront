@@ -3,7 +3,6 @@
 // la marca tiene la app prendida (settings/integrations).
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { gtmViewItemFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { esNoEncontrado } from '@/lib/errors';
@@ -13,7 +12,15 @@ import { GoPersonalProducto } from '@/components/GoPersonal';
 import { MedirVista } from '@/components/Medir';
 import { precioDe, precioSinTalle, precioVisible, type Precio } from '@/lib/precios';
 import { cardFromRelacionado, cucardasDe, type ProductCardData } from '@/lib/catalog';
-import { Reviews } from '@/components/Reviews';
+import { getBrand } from '@/lib/brand';
+import { migasDeProducto } from '@/lib/categorias';
+import { migasJsonLd, productoJsonLd } from '@/lib/jsonld';
+import { ROUTES, linkOptions } from '@/lib/links';
+import { noEncontrada } from '@/lib/no-encontrada';
+import { sanitizarHtml } from '@/lib/sanitize';
+import { metadatos, origenCanonico, textoPlano } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
+import { Reviews, getResenas } from '@/components/Reviews';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { ProductCard } from '@/components/ProductCard';
 import { FilaDeProductos } from '@/components/blocks/FilaDeProductos';
@@ -21,25 +28,26 @@ import { Galeria } from '@/components/producto/Galeria';
 import { solapasDe } from '@/lib/solapas';
 import styles from '@/components/producto/Producto.module.css';
 
-async function producto(slug: string) {
+async function producto(slug: string, sp: Awaited<PageProps<'/productos/[slug]'>['searchParams']>) {
   try {
     return await hermes.catalog.product(slug);
   } catch (e) {
-    if (esNoEncontrado(e)) notFound();
+    if (esNoEncontrado(e)) return noEncontrada(ROUTES.product(slug), sp);
     throw e;
   }
 }
 
-export async function generateMetadata({ params }: PageProps<'/producto/[slug]'>): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<'/productos/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  // Sin notFound() acá: el 404 lo resuelve la página (así se renderiza app/not-found en el server).
+  // El 404 lo resuelve la página (así se renderiza app/not-found en el server).
   const p = await hermes.catalog.product(slug).catch(() => null);
   if (!p) return { title: slug };
-  return {
-    title: p.meta_title || p.title || slug,
-    description: p.meta_description ?? p.brief_description ?? undefined,
-    openGraph: p.pictures?.[0] ? { images: [p.pictures[0]] } : undefined,
-  };
+  return metadatos({
+    ruta: ROUTES.product(slug),
+    titulo: p.meta_title || p.title || slug,
+    descripcion: p.meta_description || textoPlano(p.brief_description || p.description),
+    imagen: p.pictures?.[0],
+  });
 }
 
 const numero = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -49,10 +57,10 @@ type Talle = Omit<TalleUI, 'precio'> & { precio: Precio | null };
 
 const precioVisibleDe = (p: Precio | null) => (p ? precioVisible(p) : null);
 
-export default async function ProductoPage({ params, searchParams }: PageProps<'/producto/[slug]'>) {
+export default async function ProductoPage({ params, searchParams }: PageProps<'/productos/[slug]'>) {
   const { slug } = await params;
   const sp = await searchParams;
-  const p = await producto(slug);
+  const p = await producto(slug, sp);
   const id = p.id ?? slug;
 
   // Color: la propiedad principal. El elegido viene en ?color=<option_id>.
@@ -118,18 +126,48 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
   const base = precioDe(delColor ?? p.variant);
   const off = base && base.lista && base.lista > base.actual ? Math.round((1 - base.actual / base.lista) * 100) : 0;
   const cucardas = [...(off > 0 ? [`${off}% OFF`] : []), ...cucardasDe(p as unknown as Record<string, unknown>)];
-  const categoria = p.categories?.[0];
   const titulo = p.title ?? slug;
+  const descripcion = sanitizarHtml(p.description, linkOptions());
 
+  // Datos estructurados: lo mismo que se ve en la ficha.
+  const ruta = ROUTES.product(slug);
+  const origen = origenCanonico();
+  const [migas, resenas, brand] = await Promise.all([
+    migasDeProducto(p.categories ?? [], { label: titulo, href: ruta }),
+    getResenas(slug),
+    getBrand(),
+  ]);
+  const conStock = talles.filter((t) => t.stock > 0);
+  const precios = (conStock.length ? conStock : talles).flatMap((t) => (t.precio ? [t.precio.actual] : []));
+
+  // La categoría más específica de la miga, sin el inicio, el producto ni «Ver todo».
+  const categoria = migas
+    .slice(1, -1)
+    .map((m) => m.label)
+    .findLast((l) => !/^ver todos?$/i.test(l.trim()));
   // Google Tag Manager: `view_item`, uno por color que se muestra.
   const medir = await getMedicion();
   const otroColor = colorId !== (p.main_property?.option_id ?? null) ? delColor : null;
   const vista =
     medir &&
-    gtmViewItemFrom(p, { ...medir, category: p.categories?.[0]?.name, variant: otroColor, optionId: otroColor ? colorId : null });
+    gtmViewItemFrom(p, { ...medir, category: categoria, variant: otroColor, optionId: otroColor ? colorId : null });
 
   return (
     <div>
+      <JsonLd datos={migasJsonLd(migas, origen, ruta)} />
+      <JsonLd
+        datos={productoJsonLd({
+          titulo,
+          descripcion: textoPlano(p.description || p.brief_description || p.meta_description, 5000),
+          sku: p.variant?.sku,
+          imagenes: fotos,
+          marca: brand.name,
+          url: origen ? origen + ruta : null,
+          precio: precios.length ? Math.min(...precios) : (base?.actual ?? null),
+          disponibilidad: sinStock ? 'OutOfStock' : p.pre_order ? 'PreOrder' : 'InStock',
+          rating: resenas?.rating,
+        })}
+      />
       {p.id != null && <GoPersonalProducto productId={p.id} />}
       <MedirVista evento={vista} />
       <div className={styles.ficha}>
@@ -139,13 +177,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
 
         <div className={styles.columna}>
           <div className={styles.migas}>
-            <Breadcrumb
-              items={[
-                { label: 'Inicio', href: '/' },
-                ...(categoria?.slug ? [{ label: categoria.name ?? categoria.slug, href: `/categoria/${categoria.slug}` }] : []),
-                { label: titulo },
-              ]}
-            />
+            <Breadcrumb items={migas} />
           </div>
           <div className={styles.compraCelda}>
             <AddToCart
@@ -167,7 +199,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
                     {colores.map((c) => (
                       <li key={c.id}>
                         <Link
-                          href={`/producto/${slug}?color=${c.id}`}
+                          href={`${ROUTES.product(slug)}?color=${c.id}`}
                           scroll={false}
                           aria-label={c.description ?? ''}
                           aria-current={c.id === colorId ? 'true' : undefined}
@@ -182,7 +214,14 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
               )}
             </AddToCart>
 
-            {p.description && <p className={styles.descripcion}>{p.description}</p>}
+            {/* HTML que carga la marca en su backoffice, ya sanitizado (lib/sanitize.ts) */}
+            {descripcion && (
+              <div
+                className={`prose-html ${styles.descripcion}`}
+                data-texto={/<[a-z]/i.test(descripcion) ? undefined : ''}
+                dangerouslySetInnerHTML={{ __html: descripcion }}
+              />
+            )}
 
             {solapas.length > 0 && (
               <div className={styles.solapas}>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { useCerrarConEscape } from '@/lib/hooks';
 import type { CategoriaDelMenu } from './HeaderBar';
+import { ROUTES } from '@/lib/links';
 import styles from './MegaMenu.module.css';
 
 /**
@@ -33,7 +34,7 @@ export function MegaMenu({
         <ul className={styles.grilla}>
           {categorias.map((c, i) => (
             <li key={c.id} className={styles.tile} style={{ '--i': i } as CSSProperties}>
-              <Link href={`/categoria/${c.slug}`} className={styles.tileLink} tabIndex={tab} onClick={onClose}>
+              <Link href={ROUTES.category(c.slug)} className={styles.tileLink} tabIndex={tab} onClick={onClose}>
                 <span className={styles.foto}>
                   {/* El panel vive en el DOM de todas las páginas: lazy para no competir con la foto principal. */}
                   {c.image && <img src={c.image} alt="" loading="lazy" decoding="async" />}
@@ -44,7 +45,7 @@ export function MegaMenu({
                 <ul className={styles.hijas}>
                   {c.children.map((h) => (
                     <li key={h.id || h.slug}>
-                      <Link href={`/categoria/${h.slug}`} className={styles.hija} tabIndex={tab} onClick={onClose}>
+                      <Link href={ROUTES.category(h.slug)} className={styles.hija} tabIndex={tab} onClick={onClose}>
                         {h.name}
                       </Link>
                     </li>
