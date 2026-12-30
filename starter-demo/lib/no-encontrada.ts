@@ -38,12 +38,12 @@ async function irA(ruta: string, searchParams?: SP | Promise<SP>): Promise<never
 }
 
 /**
- * Para una categoría: la API la encuentra con cualquier mayúscula y contesta su
- * slug real, así que si se pidió `/categorias/JEANS` va a `/categorias/jeans`.
- * Igual con un espacio de más al final (`/categorias/jeans%20`).
+ * Para una categoría: la API la encuentra con cualquier mayúscula (y con `_` o `%`
+ * en lugar de una letra) y contesta su slug real, así que si se pidió
+ * `/categorias/JEANS` va a `/categorias/jeans`.
  */
 export async function irASlugReal(slug: string, real: string | null | undefined, rutaDe: (slug: string) => string, searchParams?: SP): Promise<void> {
-  if (real && real !== slug && real.toLowerCase() === slug.trim().toLowerCase()) await irA(rutaDe(real), searchParams);
+  if (real && real !== slug) await irA(rutaDe(real), searchParams);
 }
 
 /**

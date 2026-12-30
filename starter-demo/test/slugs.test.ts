@@ -153,6 +153,11 @@ describe.each(PAGINAS)('%s/[slug]', (base, pagina) => {
   });
 });
 
+it('una categoría con un espacio de más va a su slug real en un solo salto', async () => {
+  m.existen = ['Jeans'];
+  expect(await destino(paginaDeCategoria as unknown as Pagina, 'jeans%20', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
+});
+
 it('una landing despublicada con destino va ahí, sin que quede para siempre', async () => {
   m.destino = '/categorias/sale';
   expect(await destino(landing as unknown as Pagina, 'cyber')).toBe('307 /categorias/sale');
@@ -162,6 +167,4 @@ it('una categoría pedida con otras mayúsculas va a su slug real, en la misma p
   m.existen = ['Jeans'];
   expect(await destino(categoria as unknown as Pagina, 'jeans', { orden: 'nuevo' })).toBe('308 /categorias/Jeans?orden=nuevo');
   expect(await destino(paginaDeCategoria as unknown as Pagina, 'JEANS', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
-  // Con un espacio de más también, y en un solo salto.
-  expect(await destino(paginaDeCategoria as unknown as Pagina, 'jeans%20', {}, '2')).toBe('308 /categorias/Jeans/pagina/2');
 });

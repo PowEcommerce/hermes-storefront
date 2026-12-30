@@ -193,15 +193,16 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   AggregateRating (ficha), ItemList y FAQPage (categoría).
 - **URLs viejas** (las que cargue la marca en la app «Redirecciones» y las de
   un sitio anterior en VTEX): si la ruta no es de la tienda, el middleware pregunta a `v2/redirects/resolve` y responde 301 o 410.
-  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino, **salvo en
-  las landings**: salen de la caché sin leer la URL, así que una despublicada, o
-  que cambió de slug, redirige sin ellos. En un aviso, poné la dirección final.
-  Si Hermes no contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
+  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
+  contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
   nada, salvo la lista de las dadas de baja (410), guardada
   ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
   minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).
+- **Avisos a una landing**: sale de la caché sin leer la URL, así que una
+  despublicada, o que cambió de slug, redirige **sin** `gclid` ni `utm_*` y la
+  visita queda sin campaña. En un aviso, poné siempre la dirección final.
 - **Las rutas van en plural** porque así las arma Hermes en los mails, los feeds
   de productos, los avisos de stock, el buscador y las redirecciones: con otras,
   cada uno de esos links daría un salto de más. No las renombres. La excepción es
