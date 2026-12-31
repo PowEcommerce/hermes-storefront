@@ -291,8 +291,10 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   eventos de ecommerce ya vienen: listados, búsqueda, ficha, carrito y «Finalizar compra»
   ([`components/Medir.tsx`](./components/Medir.tsx), `AddToCart` y `CartLine`), y
   la compra (`purchase`) en `/checkout/vuelta`, una vez y sólo con el pago
-  acreditado. Si cambiás esas pantallas, conservalos: ver la guía de agencias,
-  «Google Tag Manager». Sin contenedor: nada.
+  acreditado. En la ficha, abrir la solapa «Guía de talles» (o «Tabla de talles»)
+  manda `click_tabla_talle`; si la abrís con un botón propio, ponele
+  `data-guia-de-talles`. Si cambiás esas pantallas, conservalos: ver la guía de
+  agencias, «Google Tag Manager». Sin contenedor: nada.
 - **Buscador inteligente** (app `buscador-inteligente` del App Store de Hermes).
   El header pregunta `hermes.catalog.searchEnabled()` (nunca tira; tag
   `settings`, así prender o apagar la app se ve al toque). Prendida: panel con

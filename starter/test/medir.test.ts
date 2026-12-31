@@ -399,6 +399,39 @@ describe('qué mide cada página', () => {
     expect(azul).toMatchObject({ ecommerce: { value: 600, items: [{ item_id: '99', discount: 200, item_variant: 'Color: AZUL' }] } });
   });
 
+  it('la ficha: abrir la solapa de la guía de talles, con el producto que se muestra; las otras, no', async () => {
+    vi.useFakeTimers();
+    const oyentes = new Set<(e: unknown) => void>();
+    vi.stubGlobal('document', {
+      addEventListener: (_: string, f: (e: unknown) => void) => void oyentes.add(f),
+      removeEventListener: (_: string, f: (e: unknown) => void) => void oyentes.delete(f),
+    });
+    const solapas = ['Detalles', 'GUÍA de Talles'].map((title, position) => ({ position, title, html: '<p>x</p>' }));
+    api.catalog.product.mockResolvedValue({ ...producto(1), categories: [], pictures: [], choices: [], solapas });
+    for (const gtm of [true, false]) {
+      conGtm(gtm);
+      w.dataLayer = [];
+      desmontar();
+      oyentes.clear();
+      const nodos = elementos(await pagina(FichaPage, { slug: 'p1' }));
+      dibujar(MedirVista, nodos.find((n) => n.type === MedirVista)!.props as { evento: GtmEvent | null });
+      const titulos = nodos.filter((n) => n.type === 'details').map((d) => elementos(d).find((n) => n.type === 'summary')!.props!.children);
+      expect(titulos).toEqual(['Detalles', 'GUÍA de Talles']);
+      for (const textContent of titulos) {
+        const summary = {
+          textContent, getAttribute: () => null, parentElement: { hasAttribute: () => false },
+          closest: (s: string): unknown => (s === 'summary' ? summary : null),
+        };
+        oyentes.forEach((f) => f({ target: summary }));
+      }
+      vi.runAllTimers();
+      expect(capa().filter((e) => e.event === 'click_tabla_talle')).toEqual(
+        gtm ? [{ event: 'click_tabla_talle', item_id: '10', item_name: 'P1', item_category: '' }] : [],
+      );
+    }
+    vi.useRealTimers();
+  });
+
   it('el listado: la posición sigue en la página 2; y cada tarjeta dice qué variante es', async () => {
     conGtm(true);
     const arbol = await pagina(CategoriaPage, { slug: 'remeras' }, { page: '2' });
