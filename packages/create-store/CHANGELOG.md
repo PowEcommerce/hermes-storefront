@@ -16,6 +16,11 @@
 - **Productos para regalar** en el carrito: con la app prendida, ofrece los que
   cargó la marca (`lib/para-regalar.ts`). El ítem gratis de una promoción se ve con
   la cantidad fija, sin −/+ ni «Quitar».
+- **La guía de talles se mide sola**: con un contenedor de Google Tag Manager, abrir
+  la solapa «Guía de talles» de la ficha manda `click_tabla_talle` con ese producto.
+  Para sumarlo a una tienda ya creada: `@hermesecommerce/storefront` 0.8 y la línea
+  de `watchGtmSizeGuide` en `components/Medir.tsx`. A un botón propio, ponele
+  `data-guia-de-talles`.
 - Los **6 segundos** de cada lectura cubren también el cuerpo de la respuesta, no
   sólo el comienzo.
 - Si no se pudo saber qué filtros tiene una categoría, la página da error en vez de

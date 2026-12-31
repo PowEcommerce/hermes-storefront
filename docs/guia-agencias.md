@@ -630,6 +630,7 @@ los mandan todos**, con los mismos campos que el resto de las tiendas de Hermes
 | `select_item` | La tienda: categoría y búsqueda | Al tocar un producto del listado |
 | `search` | La tienda: búsqueda | Al mostrar los resultados, los haya o no. De nuevo con otro término, filtro u orden; al pasar de página, no |
 | `view_item` | La tienda: ficha | Al mostrarla, y al elegir otro color |
+| `click_tabla_talle` | La tienda: ficha | Cada vez que se abre la guía de talles. Desde la 0.8.0 de `@hermesecommerce/storefront` |
 | `add_to_cart` | La tienda | Cuando la API confirmó que se agregó, con las unidades que entraron |
 | `remove_from_cart` | La tienda: carrito | Al quitar o restar, con las unidades que salieron. Sumar no manda nada |
 | `view_cart` | La tienda: carrito | Al entrar, si tiene productos |
@@ -672,6 +673,7 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 | Resultados de una búsqueda | `gtmSearchFrom(termino)`, y en el navegador `trackGtmSearch(evento)` en vez de `trackGtm`: ya evita repetirla |
 | Toque en un producto | `gtmSelectItemFrom(eventoDelListado, variantId)` |
 | Ficha | `gtmViewItemFrom(producto, { brand, category, variant, optionId })`. `variant` y `optionId` sólo si se eligió otro color: la respuesta de `changeVariant` y el id del color |
+| Guía de talles | `watchGtmSizeGuide(viewItem)` en un `useEffect` de la ficha: reconoce sola la solapa «Guía de talles» o «Tabla de talles» |
 | Agregar | `gtmAddToCartFrom(data)`, con la respuesta de `cart.addLine` |
 | Quitar o restar | `gtmRemoveFromCartFrom(linea, unidades)` |
 | Carrito | `gtmViewCartFrom(cart)` |
@@ -680,6 +682,11 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 - **Agregar**: el navegador no llama a la API, así que tu Server Action tiene que
   devolver el evento (`evento: gtmAddToCartFrom(data)`) y el botón lo empuja con
   `trackGtm(r.evento)`.
+- **Guía de talles con un botón propio**: ponele el atributo `data-guia-de-talles`
+  (y `aria-expanded` si también la cierra), o medila vos con
+  `trackGtm(gtmSizeGuideFrom(viewItem))`. Una de las dos, no ambas: se contaría
+  doble. En una tienda ya creada, actualizá el SDK y sumá la línea de
+  `watchGtmSizeGuide` a `MedirVista` (`components/Medir.tsx`).
 - **No esperes a la medición** para agregar, navegar ni ir a pagar.
 - **No sumes datos personales** (mail, teléfono, documento, dirección) a un evento.
   `search` lleva lo que la persona escribió, sin filtrar.

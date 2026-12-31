@@ -245,6 +245,7 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `gtmSearchFrom(term)` | `search`, para la página de resultados. Lleva el término tal cual |
 | `gtmSelectItemFrom(viewItemList, variantId)` | `select_item`, con la lista y la posición de ese listado |
 | `gtmViewItemFrom(product, { brand, category?, variant?, optionId? })` | `view_item` |
+| `gtmSizeGuideFrom(viewItem)` | `click_tabla_talle` (se abrió la guía de talles), con el producto del `view_item` de esa ficha |
 | `gtmAddToCartFrom(added, { list? }?)` | `add_to_cart`, con la respuesta de `cart.addLine` |
 | `gtmRemoveFromCartFrom(line, units)` | `remove_from_cart` |
 | `gtmViewCartFrom(cart)` / `gtmBeginCheckoutFrom(cart)` | `view_cart` / `begin_checkout`, con el descuento repartido entre los productos |
@@ -252,7 +253,21 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `trackGtm(event)` | Lo empuja. Cuándo hacerlo una sola vez lo decide la tienda |
 | `trackGtmSearch(search)` | Lo empuja una vez por búsqueda: volver de una ficha o pasar de página no lo repite |
 | `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
+| `watchGtmSizeGuide(viewItem)` | Mide sola cada vez que se abre la guía de talles, y devuelve la función que deja de escuchar: ver abajo |
 | `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
+
+**La guía de talles** (desde la 0.8.0). En la ficha, con el mismo `view_item`:
+
+```tsx
+useEffect(() => watchGtmSizeGuide(viewItem), [viewItem]);
+```
+
+Reconoce la solapa (`<details><summary>`) titulada «Guía de talles» o «Tabla de
+talles», sin mirar acentos ni mayúsculas (la misma regla está en
+`isSizeGuideTitle(title)`). A un botón propio, o a una solapa con otro título,
+ponele el atributo `data-guia-de-talles`. Cuenta cada apertura, no el cierre: en
+un botón que abre y cierra, usá `aria-expanded`. **Si tu tienda ya mandaba
+`click_tabla_talle` a mano, dejá uno solo de los dos.**
 
 ### Barra de carga y clicks (`@hermesecommerce/storefront/navigation`)
 
