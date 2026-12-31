@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import type { NormalizedBlock, PageBlockType } from '@hermesecommerce/storefront';
+import { esContacto } from '@/lib/links';
 import { lugarDeLasFotos } from '@/lib/medidas';
 
 /** Un bloque normalizado de un tipo puntual. */
@@ -26,7 +27,7 @@ export function color(v: unknown): string | undefined {
 
 const esExterno = (href: string) => /^[a-z][a-z0-9+.-]*:/i.test(href);
 
-/** Link de un bloque: <Link> si es de la tienda, <a target=_blank> si sale; sin href, sólo el contenido. */
+/** Link de un bloque: <Link> si es de la tienda, <a> si sale (en otra pestaña, salvo un teléfono o un mail); sin href, sólo el contenido. */
 export function BlockLink({
   href,
   className,
@@ -48,7 +49,7 @@ export function BlockLink({
     );
   if (esExterno(href))
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style} aria-label={label}>
+      <a href={href} {...(esContacto(href) ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={className} style={style} aria-label={label}>
         {children}
       </a>
     );

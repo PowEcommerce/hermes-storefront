@@ -23,7 +23,7 @@ export function BuscadorInteligente({ panel }: { panel: PanelVacio }) {
   const caja = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState('');
   const [abierto, setAbierto] = useState(false);
-  const { datos, de } = useSugerencias(q, panel.minCaracteres);
+  const { datos, de, fallo } = useSugerencias(q, panel.minCaracteres);
   useMedirPanel(datos, de);
 
   // Se cierra con Escape o con un clic afuera.
@@ -120,6 +120,10 @@ export function BuscadorInteligente({ panel }: { panel: PanelVacio }) {
                 </section>
               )}
             </>
+          ) : fallo ? (
+            <p role="alert" className="text-muted-fg">
+              No pudimos buscar. Probá de nuevo.
+            </p>
           ) : !datos ? (
             <p className="text-muted-fg">Buscando…</p>
           ) : (

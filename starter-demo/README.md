@@ -116,7 +116,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | `/api/cuenta/refresh` | Renueva la sesión del comprador (refresh rotativo) | — |
 | `/api/carrito/resumen` | Cantidad para el badge del header | — |
 | `/api/carrito/regalos` | Los «Productos para regalar» del carrito (`null` sin la app) | — |
-| `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app) | — |
+| `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app, 503 si no se pudo buscar) | — |
 | `/api/hermes/search-events` | Medición del buscador inteligente: reenvía los eventos a Hermes con la IP del comprador (`createSearchEventsRoute`) | — |
 | `/gp-firebase.js` | Service worker de push de Go Personal (con el push prendido en la app; si no, 404) | dinámico |
 | `/robots.txt`, `/sitemap.xml` (índice), `/sitemap_categorias.xml`, `/sitemap_productos.xml`, `/sitemap_informacion.xml` | Para los buscadores (ver *SEO*) | dinámico |

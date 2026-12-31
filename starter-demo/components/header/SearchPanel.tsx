@@ -38,7 +38,7 @@ export function SearchPanel({
   const campo = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const minimo = buscador?.minCaracteres ?? Infinity;
-  const { datos, de } = useSugerencias(buscador ? q : '', minimo);
+  const { datos, de, fallo } = useSugerencias(buscador ? q : '', minimo);
   useMedirPanel(datos, de);
   useEffect(() => {
     if (abierto) campo.current?.focus();
@@ -104,6 +104,12 @@ export function SearchPanel({
               tab={tab}
             />
           </>
+        ) : fallo ? (
+          <div className={styles.atajos}>
+            <p role="alert" className={styles.rotulo}>
+              No pudimos buscar. Probá de nuevo.
+            </p>
+          </div>
         ) : datos ? (
           <div className={styles.atajos} aria-live="polite">
             {datos.corrected_query && <p className={styles.rotulo}>Mostrando resultados para “{datos.corrected_query}”</p>}

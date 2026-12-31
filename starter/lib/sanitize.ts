@@ -6,6 +6,7 @@
 // resuelven los links (dominio propio → ruta de la tienda).
 import sanitizeHtml from 'sanitize-html';
 import { resolveHref, type ResolveHrefOptions } from '@hermesecommerce/storefront';
+import { esContacto } from './links';
 
 const TAGS = [
   'p', 'br', 'hr', 'div', 'span', 'section',
@@ -50,7 +51,7 @@ export function sanitizarHtml(html: string | null | undefined, links: ResolveHre
         if (attribs.title) out.title = attribs.title;
         if (r) {
           out.href = r.href;
-          if (r.external || attribs.target === '_blank') {
+          if (!esContacto(r.href) && (r.external || attribs.target === '_blank')) {
             out.target = '_blank';
             out.rel = 'noopener noreferrer';
           }

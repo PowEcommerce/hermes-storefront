@@ -26,3 +26,6 @@ export function brandHosts(env: Record<string, string | undefined> = process.env
 }
 
 export const linkOptions = (): ResolveHrefOptions => ({ brandHosts: brandHosts(), routes: ROUTES });
+
+/** Un teléfono o un mail no son una página: se abren en el lugar, no en otra pestaña. */
+export const esContacto = (href: string): boolean => /^(tel|mailto):/i.test(href);

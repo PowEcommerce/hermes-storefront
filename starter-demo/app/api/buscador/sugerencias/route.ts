@@ -3,8 +3,10 @@
 // directo: pasa por acá, que usa el cliente del servidor (con su caché).
 //
 // Sin la app `buscador-inteligente` prendida contesta 404 (el header ni
-// siquiera muestra el panel). Nunca tira: ante un error, sugerencias vacías.
+// siquiera muestra el panel). Si Hermes no contesta va un 503, no una lista vacía:
+// el panel lo dice, en vez de mostrar (y medir) que no hay resultados.
 import type { NextRequest } from 'next/server';
+import { detalleDeError } from '@/lib/errors';
 import { hermes } from '@/lib/hermes';
 import { sugerenciasDelPanel } from '@/lib/buscador';
 
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
     const r = await hermes.catalog.suggest(q, { limit: 6 });
     return Response.json(sugerenciasDelPanel(r));
   } catch (e) {
-    console.error('[hermes] sugerencias del buscador:', e);
-    return Response.json(VACIAS);
+    console.error('[hermes] sugerencias del buscador:', detalleDeError(e));
+    return Response.json({ error: 'No pudimos buscar.' }, { status: 503 });
   }
 }
