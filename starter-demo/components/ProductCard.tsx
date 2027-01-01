@@ -6,7 +6,9 @@
 //   nombre 20/400 en una línea, con los colores a la derecha
 //   precio 16/400 (en oferta: el precio en color de oferta y el de lista tachado)
 import Link from 'next/link';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import type { ProductCardData } from '@/lib/catalog';
+import { SIZES } from '@/lib/fotos';
 import { ROUTES } from '@/lib/links';
 import styles from './ProductCard.module.css';
 
@@ -33,12 +35,15 @@ export function ProductCard({
   product: p,
   prioridad = false,
   variante,
+  sizes = variante === 'chica' ? SIZES.carrusel : SIZES.grilla,
 }: {
   product: ProductCardData;
   /** Primera fila de la grilla: la foto carga ya (no lazy). */
   prioridad?: boolean;
   /** 'chica': la de los carruseles en celular (textos un paso más chicos). */
   variante?: 'chica';
+  /** Lo que mide la foto donde va la tarjeta (lib/fotos.ts). */
+  sizes?: string;
 }) {
   const href = ROUTES.product(p.slug);
   const cucardas = [...(p.discount ? [`${p.discount}% OFF`] : []), ...p.badges];
@@ -47,14 +52,14 @@ export function ProductCard({
       <Link href={href} className={styles.foto} tabIndex={-1} aria-hidden="true">
         {p.image && (
           <img
-            src={p.image}
+            {...fotoProps(p.image, 'tarjeta', sizes)}
             alt=""
             className={styles.imagen}
             loading={prioridad ? 'eager' : 'lazy'}
             decoding={prioridad ? 'sync' : 'async'}
           />
         )}
-        {p.imageHover && <img src={p.imageHover} alt="" className={styles.imagenHover} loading="lazy" decoding="async" />}
+        {p.imageHover && <img {...fotoProps(p.imageHover, 'tarjeta', sizes)} alt="" className={styles.imagenHover} loading="lazy" decoding="async" />}
       </Link>
 
       <div className={styles.datos}>

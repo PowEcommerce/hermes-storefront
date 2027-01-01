@@ -3,7 +3,8 @@
 // trae Caja.tsx.
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
-import { resolveHref } from '@hermesecommerce/storefront';
+import { resolveHref, type BlockSpan } from '@hermesecommerce/storefront';
+import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
 import {
   haciaDondeCrece,
   primeraFoto,
@@ -15,6 +16,7 @@ import {
   type Pieza,
   type Slide as DatosDelSlide,
 } from '@/lib/canvas';
+import { sizesDeBloque } from '@/lib/fotos';
 import { linkOptions } from '@/lib/links';
 import { LazyVideo } from '../LazyVideo';
 import { CuentaRegresiva } from './alPedido';
@@ -31,12 +33,15 @@ const variables = (v: Record<string, string | number | null | undefined>) =>
 export function Slide({
   slide,
   canvas,
+  span,
   indice,
   prioridad,
   productos,
 }: {
   slide: DatosDelSlide;
   canvas: Canvas;
+  /** El ancho del bloque en la grilla de la página. */
+  span: BlockSpan;
   indice: number;
   /** Es lo primero de la página: su primera foto carga ya. */
   prioridad: boolean;
@@ -55,7 +60,7 @@ export function Slide({
         '--slide-velo-opacidad': fondo?.velo?.opacidad,
       })}
     >
-      {fondo?.medio && <Fondo fondo={fondo} medio={fondo.medio} prioridad={primera === null} />}
+      {fondo?.medio && <Fondo fondo={fondo} medio={fondo.medio} span={span} prioridad={primera === null} />}
       <div
         data-grilla=""
         style={variables({
@@ -84,7 +89,7 @@ export function Slide({
               '--demora': pieza.demora ? `${pieza.demora}ms` : null,
             })}
           >
-            {pieza.contenido.tipo === 'products' ? productos(pieza) : <Contenido pieza={pieza} prioridad={primera === pieza.id} />}
+            {pieza.contenido.tipo === 'products' ? productos(pieza) : <Contenido pieza={pieza} span={span} prioridad={primera === pieza.id} />}
           </div>
         ))}
       </div>
@@ -92,7 +97,7 @@ export function Slide({
   );
 }
 
-function Contenido({ pieza, prioridad }: { pieza: Pieza; prioridad: boolean }) {
+function Contenido({ pieza, span, prioridad }: { pieza: Pieza; span: BlockSpan; prioridad: boolean }) {
   const c = pieza.contenido;
   switch (c.tipo) {
     case 'title':
@@ -129,7 +134,12 @@ function Contenido({ pieza, prioridad }: { pieza: Pieza; prioridad: boolean }) {
             '--foto-lugar': c.entera ? `${pieza.alineacion} ${pieza.vertical}` : null,
           })}
         >
-          <FotoOVideo medio={c.medio} alt={c.alt ?? ''} prioridad={prioridad} />
+          <FotoOVideo
+            medio={c.medio}
+            alt={c.alt ?? ''}
+            sizes={sizesDeBloque(span, { parte: pieza.caja.w / 12, recortada: !c.medio.fotoCelular && !c.entera && c.proporcionCelular !== 'auto' })}
+            prioridad={prioridad}
+          />
         </Enlace>
       );
     case 'countdown':
@@ -190,7 +200,7 @@ function Corre({ texto, px }: { texto: string; px: number }) {
   );
 }
 
-function Fondo({ fondo, medio, prioridad }: { fondo: FondoDeSlide; medio: Medio; prioridad: boolean }) {
+function Fondo({ fondo, medio, span, prioridad }: { fondo: FondoDeSlide; medio: Medio; span: BlockSpan; prioridad: boolean }) {
   return (
     <div
       data-fondo=""
@@ -198,7 +208,7 @@ function Fondo({ fondo, medio, prioridad }: { fondo: FondoDeSlide; medio: Medio;
       aria-hidden="true"
       style={variables({ '--foto-lugar': fondo.posicion === 'center' ? null : `center ${fondo.posicion}` })}
     >
-      <FotoOVideo medio={medio} alt="" prioridad={prioridad} fondo />
+      <FotoOVideo medio={medio} alt="" sizes={sizesDeBloque(span, { recortada: !medio.fotoCelular && !fondo.entero })} prioridad={prioridad} fondo />
       {fondo.velo && <div data-velo="" />}
     </div>
   );
@@ -208,9 +218,22 @@ function Fondo({ fondo, medio, prioridad }: { fondo: FondoDeSlide; medio: Medio;
  * Una foto o un video que llena su caja, con un archivo para compu y otro para
  * celular (hasta 767px). El video le gana a la foto, que queda de portada; si es
  * de una sola pantalla y la otra tiene su foto, va encima de la foto y sólo ahí.
- * Los archivos son los originales del CDN de la marca, como en los demás bloques.
+ * Las fotos van en los tamaños de `banner` del CDN, como en los demás bloques.
  */
-function FotoOVideo({ medio, alt, prioridad, fondo }: { medio: Medio; alt: string; prioridad: boolean; fondo?: boolean }) {
+function FotoOVideo({
+  medio,
+  alt,
+  sizes,
+  prioridad,
+  fondo,
+}: {
+  medio: Medio;
+  alt: string;
+  /** Lo que mide la caja (lib/fotos.ts). */
+  sizes: string;
+  prioridad: boolean;
+  fondo?: boolean;
+}) {
   const video = medio.video ?? medio.videoCelular;
   const foto = medio.foto ?? medio.fotoCelular;
   const soloEn = videoSoloEn(medio);
@@ -219,10 +242,12 @@ function FotoOVideo({ medio, alt, prioridad, fondo }: { medio: Medio; alt: strin
     <>
       {conFoto && (
         <picture>
-          {medio.fotoCelular && medio.fotoCelular !== foto && <source media="(max-width: 767px)" srcSet={medio.fotoCelular} />}
+          {medio.fotoCelular && medio.fotoCelular !== foto && (
+            <source media="(max-width: 767px)" srcSet={fotoSrcSet(medio.fotoCelular, 'banner') ?? medio.fotoCelular} sizes={sizes} />
+          )}
           <img
             data-foto=""
-            src={foto}
+            {...fotoProps(foto, 'banner', sizes)}
             alt={alt}
             loading={prioridad ? 'eager' : 'lazy'}
             fetchPriority={prioridad ? 'high' : 'auto'}
@@ -235,7 +260,7 @@ function FotoOVideo({ medio, alt, prioridad, fondo }: { medio: Medio; alt: strin
           <LazyVideo
             src={video}
             mobileSrc={medio.videoCelular}
-            poster={conFoto ? null : foto}
+            poster={conFoto ? null : fotoSrc(foto, 'banner')}
             eager={prioridad && !conFoto}
             fondo={fondo}
             etiqueta={conFoto ? undefined : alt || undefined}

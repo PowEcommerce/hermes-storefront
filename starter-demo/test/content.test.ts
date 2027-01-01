@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { collectPageSkus, normalizePageBlocks, parseSkuCsv, type PageSection, type SkuProduct } from '@hermesecommerce/storefront';
+import { BlockLink } from '../components/blocks/shared';
 import { conRenglonesPropios, sanitizarHtml } from '../lib/sanitize';
 import { brandHosts, ROUTES } from '../lib/links';
 import { cardsFor } from '../lib/catalog';
+
+vi.mock('server-only', () => ({}));
 
 const LINKS = { brandHosts: ['https://www.mimarca.com.ar'], routes: ROUTES };
 
@@ -35,6 +38,14 @@ describe('sanitizarHtml (RichText del backoffice)', () => {
     expect(sanitizarHtml('<a href="/x" target="_blank" rel="opener">x</a>')).toBe(
       '<a href="/x" target="_blank" rel="noopener noreferrer">x</a>',
     );
+  });
+
+  it('un teléfono o un mail se abren en el lugar, aunque pidan otra pestaña', () => {
+    expect(sanitizarHtml('<a href="tel:+541100000000">Llamanos</a> <a href="mailto:hola@tienda.test" target="_blank">Escribinos</a>')).toBe(
+      '<a href="tel:+541100000000">Llamanos</a> <a href="mailto:hola@tienda.test">Escribinos</a>',
+    );
+    const deUnBloque = (href: string) => (BlockLink({ href, children: 'x' }) as { props: { target?: string } }).props.target;
+    expect(['tel:+541100000000', 'MAILTO:hola@tienda.test', 'https://otra.test'].map(deUnBloque)).toEqual([undefined, undefined, '_blank']);
   });
 
   it('imágenes https lazy; iframes sólo de YouTube/Vimeo', () => {

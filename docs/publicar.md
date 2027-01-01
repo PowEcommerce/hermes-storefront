@@ -24,7 +24,9 @@ Nadie publica desde su máquina.
    Node 22 y Node 18 (más `check:generated` en el SDK).
 4. `create-store`: verifica con `npm view` que las versiones del SDK y de la
    CLI que pide el template (`VERSIONES_PUBLICADAS` en
-   `packages/create-store/src/create.ts`) ya estén en npm.
+   `packages/create-store/src/create.ts`) ya estén en npm, y que ese SDK traiga
+   los subpaths que importan las plantillas (`/next`, `/fotos`…:
+   `scripts/subpaths-del-sdk.mjs`).
 5. Verifica que el commit esté en `main` (`git merge-base --is-ancestor
    $GITHUB_SHA origin/main`; en una simulación sólo avisa).
 6. Arma el tarball (`npm pack`, que corre el `prepack`: build, y en

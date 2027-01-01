@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
 import { sinImpuestosCents, type EstadoParaRegalar } from '@/lib/para-regalar';
 import { formatearCentavos } from '@/lib/precios';
 import { PrecioParaRegalar } from './piezas';
@@ -101,7 +103,7 @@ function Fotos({ fotos, nombre }: { fotos: string[]; nombre: string }) {
         {fotos.map((src, i) => (
           <img
             key={src}
-            src={src}
+            {...fotoProps(src, 'ficha', SIZES.detalle)}
             alt={i === 0 ? nombre : `${nombre}, foto ${i + 1}`}
             className="h-[44dvh] w-full shrink-0 snap-start object-contain md:h-[60dvh]"
             loading={i === 0 ? 'eager' : 'lazy'}

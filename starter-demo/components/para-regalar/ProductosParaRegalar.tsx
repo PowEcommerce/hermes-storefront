@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { CartLine } from '@hermesecommerce/storefront';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { trackGoPersonalAddToCart } from '@hermesecommerce/storefront/gopersonal';
 import { trackGtm } from '@hermesecommerce/storefront/gtm';
 import { agregarParaRegalar, quitarLinea } from '@/app/carrito/actions';
 import { CART_EVENT } from '@/components/CartBadge';
+import { SIZES } from '@/lib/fotos';
 import { medirCambioDeLinea } from '@/lib/medir-carrito';
 import { estadosParaRegalar, type EstadoParaRegalar, type LineaParaRegalar, type ProductosParaRegalar as Datos } from '@/lib/para-regalar';
 import { Accion, AvisoDePromocion, PrecioParaRegalar } from './piezas';
@@ -106,7 +108,7 @@ export function BloqueParaRegalar({ datos, lineas, baseCents }: { datos: Datos; 
             const p = piezas(estado);
             return (
               <li key={producto.variant_id} className={styles.fila}>
-                <div className={styles.foto}>{producto.images[0] && <img src={producto.images[0]} alt="" loading="lazy" decoding="async" />}</div>
+                <div className={styles.foto}>{producto.images[0] && <img {...fotoProps(producto.images[0], 'miniatura', SIZES.carrito)} alt="" loading="lazy" decoding="async" />}</div>
                 <div className={styles.datos}>
                   <p className={styles.nombre}>{producto.title}</p>
                   {producto.tagline && <p className={styles.bajada}>{producto.tagline}</p>}

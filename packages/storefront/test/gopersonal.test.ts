@@ -69,6 +69,56 @@ describe('goPersonalContextFor', () => {
     expect(goPersonalContextFor('/carrito')).toBeNull();
   });
 
+  it('sin opciones reconoce las rutas en plural de los templates', () => {
+    expect(goPersonalContextFor('/productos/remera')).toBeNull();
+    expect(goPersonalContextFor('/categorias/remeras')).toEqual({
+      pageType: 'category',
+      category: 'remeras',
+    });
+    expect(goPersonalContextFor('/categorias/remeras/pagina/2')).toEqual({
+      pageType: 'category',
+      category: 'remeras',
+    });
+  });
+
+  it('acepta las funciones de ROUTES, con cualquier forma', () => {
+    const ROUTES = {
+      home: '/',
+      landing: (s: string) => `/pages/${s}`,
+      product: (s: string) => `/${s}/p`,
+      category: (s: string) => `/${s}`,
+    };
+    expect(goPersonalContextFor('/remera-lisa/p', ROUTES)).toBeNull();
+    expect(goPersonalContextFor('/jeans', ROUTES)).toEqual({ pageType: 'category', category: 'jeans' });
+    // Las fijas y lo que no es un slug no se confunden con una categoría.
+    expect(goPersonalContextFor('/buscar', ROUTES)).toEqual({ pageType: 'search' });
+    expect(goPersonalContextFor('/checkout', ROUTES)).toEqual({ pageType: 'checkout' });
+    expect(goPersonalContextFor('/carrito', ROUTES)).toBeNull();
+    expect(goPersonalContextFor('/pages/envios', ROUTES)).toEqual({ pageType: 'unknown' });
+    const conGuion = { product: '/producto-', category: (s: string) => `/tienda/c/${s}/` };
+    expect(goPersonalContextFor('/producto-remera', conGuion)).toBeNull();
+    expect(goPersonalContextFor('/tienda/c/jeans', conGuion)).toEqual({
+      pageType: 'category',
+      category: 'jeans',
+    });
+  });
+
+  it('un prefijo sin barra final no agarra otras páginas', () => {
+    expect(goPersonalContextFor('/pages/envios', { product: '/p' })).toEqual({ pageType: 'unknown' });
+    expect(goPersonalContextFor('/p/remera', { product: '/p' })).toBeNull();
+  });
+
+  it('un slug mal codificado o una ruta que falla no tiran', () => {
+    expect(goPersonalContextFor('/categorias/50%-off')).toEqual({
+      pageType: 'category',
+      category: '50%-off',
+    });
+    const rota = () => {
+      throw new Error('boom');
+    };
+    expect(goPersonalContextFor('/x', { product: rota })).toEqual({ pageType: 'unknown' });
+  });
+
   it('acepta otras rutas', () => {
     expect(goPersonalContextFor('/p/remera', { product: '/p/' })).toBeNull();
     expect(goPersonalContextFor('/c/jeans', { category: '/c/' })).toEqual({
@@ -179,6 +229,7 @@ function navegador() {
 describe('SDK en el navegador', () => {
   beforeEach(() => __resetGoPersonalForTests());
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     __resetGoPersonalForTests();
   });
@@ -233,6 +284,104 @@ describe('SDK en el navegador', () => {
       'category',
       { category: 'remeras', singlePage: true },
     ]);
+  });
+
+  describe('una sola llamada de contenido por vista', () => {
+    const contenidos = (n: ReturnType<typeof navegador>) =>
+      n.llamadas.filter(([f]) => f === 'getContentByContext').map(([, tipo]) => tipo);
+    /** Lo que hace el layout al llegar a una página. */
+    const ir = (n: ReturnType<typeof navegador>, pathname: string, rutas = {}) => {
+      n.w.location = { pathname };
+      goPersonalPage(goPersonalContextFor(pathname, rutas));
+    };
+    const OTRAS = { product: '/otra/', category: '/otra-c/' };
+
+    it('home, categoría, ficha, búsqueda, carrito y checkout, navegando sin recargar', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      await n.cargar();
+      vi.useFakeTimers();
+      ir(n, '/');
+      ir(n, '/categorias/jeans');
+      ir(n, '/productos/remera');
+      trackGoPersonalProductView(1);
+      ir(n, '/buscar');
+      ir(n, '/carrito');
+      trackGoPersonalCart([{ productId: 1, quantity: 1, price: 1 }]);
+      ir(n, '/checkout');
+      ir(n, '/pages/envios');
+      vi.advanceTimersByTime(5000);
+      expect(contenidos(n)).toEqual([
+        'home', 'category', 'product_detail', 'search', 'cart', 'checkout', 'unknown',
+      ]);
+    });
+
+    it.each(['antes', 'después'])(
+      'una ficha en una ruta que no se reconoce: product_detail, sin unknown (la página habla %s)',
+      async (orden) => {
+        const n = navegador();
+        loadGoPersonal('cli_1');
+        await n.cargar();
+        vi.useFakeTimers();
+        n.w.location = { pathname: '/remera' };
+        if (orden === 'antes') trackGoPersonalProductView(1);
+        ir(n, '/remera', OTRAS);
+        if (orden === 'después') trackGoPersonalProductView(1);
+        vi.advanceTimersByTime(5000);
+        expect(contenidos(n)).toEqual(['product_detail']);
+      },
+    );
+
+    it('al pasar a una ficha que tarda, no sale el unknown de la página anterior', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      await n.cargar();
+      vi.useFakeTimers();
+      ir(n, '/pages/envios');
+      vi.advanceTimersByTime(100);
+      ir(n, '/productos/remera'); // null: la ficha pide el suyo cuando llega
+      vi.advanceTimersByTime(2000);
+      expect(contenidos(n)).toEqual([]);
+      trackGoPersonalProductView(1);
+      expect(contenidos(n)).toEqual(['product_detail']);
+    });
+
+    it.each([
+      ['/pages/envios', 'una página que no se reconoce'],
+      ['/productos/remera', 'una ficha que tarda'],
+    ])('el SDK carga justo después de pasar de la home a %s (%s): la home no sale', async (ruta) => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      ir(n, '/');
+      ir(n, ruta);
+      await n.cargar();
+      expect(contenidos(n)).toEqual([]);
+    });
+
+    it('la ficha que habló antes que el layout no se pierde de la cola', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      ir(n, '/');
+      n.w.location = { pathname: '/productos/remera' };
+      trackGoPersonalProductView(1);
+      ir(n, '/productos/remera');
+      await n.cargar();
+      expect(contenidos(n)).toEqual(['product_detail']);
+    });
+
+    it('si se navega antes de que cargue el SDK, sólo sale la última página', async () => {
+      const n = navegador();
+      loadGoPersonal('cli_1');
+      ir(n, '/');
+      ir(n, '/productos/remera');
+      trackGoPersonalProductView(1);
+      trackGoPersonalAddToCart({ productId: 1, quantity: 1 });
+      ir(n, '/categorias/jeans');
+      await n.cargar();
+      expect(contenidos(n)).toEqual(['category']);
+      // Las interacciones no se pierden.
+      expect(n.llamadas.filter(([f]) => f === 'addInteraction')).toHaveLength(2);
+    });
   });
 
   it('si el SDK no carga, descarta la cola y no tira', async () => {

@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/next.ts', 'src/content.ts', 'src/search.ts', 'src/gopersonal.ts', 'src/gtm.ts', 'src/navigation.ts'],
+  entry: ['src/index.ts', 'src/next.ts', 'src/content.ts', 'src/search.ts', 'src/gopersonal.ts', 'src/gtm.ts', 'src/navigation.ts', 'src/opennext.ts', 'src/fotos.ts'],
   format: ['esm', 'cjs'],
   dts: true,
   clean: true,

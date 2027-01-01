@@ -15,7 +15,8 @@
 #   `build`, verificado por sha256) con --provenance (el repo es público).
 # - Acciones fijadas por SHA completo (el comentario dice la versión).
 # - create-store: verifica con `npm view` que las versiones del SDK y de la
-#   CLI que pide el template ya estén publicadas.
+#   CLI que pide el template ya estén publicadas, y que ese SDK
+#   traiga los subpaths que importan las plantillas (scripts/subpaths-del-sdk.mjs).
 # - workflow_dispatch: dry_run (default true) hace `npm publish --dry-run`.
 #   Para publicar de verdad por dispatch hay que correrlo desde el tag del
 #   paquete ("Use workflow from" → el tag), igual que con el push del tag.
@@ -232,6 +233,24 @@ jobs:
               echo "::error::Faltan en npm versiones que pide el template: publicá primero storefront y cli."
               exit 1
             fi
+          fi
+
+      # Que la versión exista no alcanza: tiene que traer los subpaths que importan
+      # las plantillas (/next, /fotos…), o la tienda recién creada no compila.
+      - name: create-store — el SDK publicado trae lo que usan las plantillas
+        if: steps.paquete.outputs.paquete == 'create-store'
+        working-directory: packages/create-store
+        env:
+          DRY_RUN: ${{ steps.paquete.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if node scripts/subpaths-del-sdk.mjs; then
+            exit 0
+          elif [ "$DRY_RUN" = "true" ]; then
+            echo "::warning::El SDK publicado no alcanza para las plantillas (primero storefront)."
+          else
+            echo "::error::El SDK publicado no alcanza para las plantillas: publicá primero una versión de storefront que traiga esos subpaths y actualizá VERSIONES_PUBLICADAS."
+            exit 1
           fi
 
       # npm pack corre el prepack (build; en create además la copia de los templates).

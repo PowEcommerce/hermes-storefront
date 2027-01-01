@@ -7,13 +7,22 @@ import { useEffect, useRef, useState } from 'react';
 import { trackSearch } from '@hermesecommerce/storefront/search';
 import { RUTA_SUGERENCIAS, type SugerenciasDelPanel } from './buscador';
 
+interface Sugerencias {
+  datos: SugerenciasDelPanel | null;
+  /** De qué término son. */
+  de: string;
+  fallo: boolean;
+}
+const NADA: Sugerencias = { datos: null, de: '', fallo: false };
+
 /**
  * Las sugerencias de `q` (con `minimo` letras o más), pedidas a la ruta de la
  * tienda con una pausa corta entre teclas y cancelando el pedido anterior.
- * `null` mientras no hay nada que mostrar; nunca tira.
+ * `datos` es null mientras no hay nada que mostrar. `fallo`: lo que está escrito no
+ * se pudo buscar, que no es lo mismo que no encontrar nada. Nunca tira.
  */
-export function useSugerencias(q: string, minimo: number): { datos: SugerenciasDelPanel | null; de: string } {
-  const [estado, setEstado] = useState<{ datos: SugerenciasDelPanel | null; de: string }>({ datos: null, de: '' });
+export function useSugerencias(q: string, minimo: number): Sugerencias {
+  const [estado, setEstado] = useState<Sugerencias>(NADA);
   const termino = q.trim();
   const alcanza = termino.length >= minimo;
 
@@ -23,10 +32,11 @@ export function useSugerencias(q: string, minimo: number): { datos: SugerenciasD
     const pausa = setTimeout(async () => {
       try {
         const r = await fetch(`${RUTA_SUGERENCIAS}?q=${encodeURIComponent(termino)}`, { signal: control.signal });
-        if (!r.ok) return;
-        setEstado({ datos: (await r.json()) as SugerenciasDelPanel, de: termino });
+        if (!r.ok) throw new Error(`sugerencias → ${r.status}`);
+        setEstado({ datos: (await r.json()) as SugerenciasDelPanel, de: termino, fallo: false });
       } catch {
-        // cancelado o sin red: queda lo último
+        // Cancelado: ya se está pidiendo otro término.
+        if (!control.signal.aborted) setEstado({ datos: null, de: termino, fallo: true });
       }
     }, 150);
     return () => {
@@ -35,7 +45,9 @@ export function useSugerencias(q: string, minimo: number): { datos: SugerenciasD
     };
   }, [termino, alcanza]);
 
-  return alcanza && estado.de ? estado : { datos: null, de: '' };
+  if (!alcanza) return NADA;
+  // El error es de ese término: con otra letra se prueba de nuevo.
+  return estado.fallo && estado.de !== termino ? NADA : estado;
 }
 
 /**

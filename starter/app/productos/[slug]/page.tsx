@@ -3,9 +3,11 @@
 // la marca tiene la app prendida (settings/integrations).
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { gtmViewItemFrom } from '@hermesecommerce/storefront/gtm';
 import { hermes } from '@/lib/hermes';
 import { esNoEncontrado } from '@/lib/errors';
+import { SIZES } from '@/lib/fotos';
 import { getMedicion } from '@/lib/gtm';
 import { AddToCart, type Talle as TalleUI } from '@/components/AddToCart';
 import { GoPersonalProducto } from '@/components/GoPersonal';
@@ -175,7 +177,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps<'
           {fotos.map((src, i) => (
             <img
               key={src}
-              src={src}
+              {...(i === 0 ? fotoProps(src, 'ficha', SIZES.ficha) : fotoProps(src, 'tarjeta', SIZES.fichaDeADos))}
               alt={i === 0 ? titulo : ''}
               className={`w-full rounded-brand bg-muted object-cover ${i === 0 ? 'col-span-2 aspect-[3/4]' : 'aspect-[3/4]'}`}
               loading={i === 0 ? 'eager' : 'lazy'}

@@ -182,13 +182,17 @@ export async function branchDeGit(cwd: string): Promise<string | null> {
   }
 }
 
-/** Configs por default para Next.js con @opennextjs/cloudflare (las mismas que trae el starter). */
-export const OPEN_NEXT_CONFIG = `// Config de @opennextjs/cloudflare para \`hermes deploy\` (hosting de Hermes).
-// Sin caché incremental persistente: los datos de Hermes se cachean con sus
-// tags y TTL. Ver https://opennext.js.org/cloudflare
+/**
+ * Config por default para Next.js con @opennextjs/cloudflare. Con el SDK de
+ * Hermes (>= 0.8), las páginas y los datos se guardan en el hosting.
+ */
+export const openNextConfig = (conCache: boolean): string => `// Config de @opennextjs/cloudflare para \`hermes deploy\` (hosting de Hermes).
+// Ver https://opennext.js.org/cloudflare
 import { defineCloudflareConfig } from '@opennextjs/cloudflare';
+${conCache ? `import { hermesCache } from '@hermesecommerce/storefront/opennext';
 
-export default defineCloudflareConfig();
+export default defineCloudflareConfig(hermesCache());` : `
+export default defineCloudflareConfig();`}
 `;
 
 export const WRANGLER_JSONC = `// Config mínima para \`hermes deploy\`: el build de @opennextjs/cloudflare.

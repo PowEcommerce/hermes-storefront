@@ -1,8 +1,10 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_API_URL } from '@hermesecommerce/storefront';
 import { destinoSeguro } from '../lib/redirects';
 import { solapasDe } from '../lib/solapas';
-import { GOOGLE_TAGS, contentSecurityPolicy, securityHeaders } from '../lib/security-headers';
+import { GOOGLE_TAGS, RUTAS_IGUALES_PARA_TODOS, contentSecurityPolicy, reglasDeHeaders, securityHeaders } from '../lib/security-headers';
 
 describe('solapasDe (HTML del backoffice en la PDP)', () => {
   it('sanitiza el HTML: sin <script>, sin on*, sin javascript:', () => {
@@ -54,6 +56,19 @@ describe('destinoSeguro (?volver=…)', () => {
   it('null/undefined → fallback', () => {
     expect(destinoSeguro(null)).toBe('/cuenta');
     expect(destinoSeguro(undefined, '/')).toBe('/');
+  });
+});
+
+describe('copia en el hosting', () => {
+  const conCopia = reglasDeHeaders().filter((r) => r.headers.some((h) => /^hermes-cdn-cache-control$/i.test(h.key)));
+  it('sólo la ficha', () => {
+    expect(conCopia.map((r) => r.source)).toEqual(['/productos/:slug']);
+  });
+  it.each(RUTAS_IGUALES_PARA_TODOS)('%s no lee cookies ni headers: es igual para todos', (ruta) => {
+    const carpeta = join(__dirname, '..', 'app', ruta.split('/')[1]);
+    const paginas = readdirSync(carpeta, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('page.tsx'));
+    expect(paginas.length).toBeGreaterThan(0);
+    for (const f of paginas) expect(readFileSync(join(carpeta, f), 'utf8')).not.toMatch(/next\/headers|lib\/cookies|leerCarrito|leerSesion/);
   });
 });
 

@@ -20,6 +20,7 @@ const PROPIAS = [
   /^\/(home|categoria)\/preview$/,
   /^\/(info|pages|productos)\/[^/]+$/,
   /^\/categorias\/[^/]+(\/pagina\/[^/]+)?$/,
+  /^\/categorias-con-filtros\/[^/]+\/[^/]+$/, // interna: ver `rutaConFiltros`
   /^\/(robots\.txt|sitemap[\w-]*\.xml|gp-firebase\.js|icon\.svg|favicon\.ico)$/,
 ];
 export const esRutaPropia = (ruta: string) => PROPIAS.some((r) => r.test(ruta));
@@ -44,6 +45,13 @@ export function slugDe(param: string): string {
   }
 }
 
+/**
+ * ¿Está escrita como la escribe la tienda? `/categorias/%6Aeans` es la misma
+ * página que `/categorias/jeans`: no puede dejar otra copia guardada.
+ */
+export const bienCodificada = (ruta: string): boolean =>
+  ruta.split('/').every((t) => encodeURIComponent(slugDe(t)) === t.replace(/%[0-9a-f]{2}/gi, (x) => x.toUpperCase()));
+
 /** Un número de página escrito en la URL (1 a 9999), o null. */
 export function numeroDePagina(v: string | null | undefined): number | null {
   if (!v || !/^\d{1,4}$/.test(v)) return null;
@@ -52,6 +60,20 @@ export function numeroDePagina(v: string | null | undefined): number | null {
 
 /** La ruta de una página de una categoría: la 1 es la categoría misma. */
 export const rutaDePagina = (categoria: string, n: number) => (n > 1 ? `${categoria}/pagina/${n}` : categoria);
+
+const CATEGORIA = /^\/categorias\/([^/]+)(?:\/pagina\/([^/]+))?$/;
+const CON_FILTROS = /^\/categorias-con-filtros\/([^/]+)\/([^/]+)$/;
+
+/**
+ * Quién dibuja una categoría con filtros u orden en la URL (null = no es una
+ * categoría). La de siempre se guarda y no los lee.
+ *
+ *   /categorias/jeans/pagina/2 → /categorias-con-filtros/jeans/2
+ */
+export function rutaConFiltros(ruta: string): string | null {
+  const m = CATEGORIA.exec(ruta);
+  return m && `/categorias-con-filtros/${m[1]}/${m[2] ?? '1'}`;
+}
 
 /**
  * La URL definitiva de un pedido (`/ruta?query`), o null si ya lo es. Resuelve
@@ -69,7 +91,11 @@ export function urlDefinitiva(ruta: string, search: string): string | null {
   // La vista previa del editor (lib/preview.ts), no una categoría vieja en singular.
   if (ruta === '/categoria/preview') return null;
   const query = new URLSearchParams(search);
-  let nueva = ruta.replace(/\/{2,}/g, '/').replace(/(.)\/+$/, '$1');
+  // La interna, pedida desde afuera, es la categoría.
+  let nueva = ruta
+    .replace(/\/{2,}/g, '/')
+    .replace(/(.)\/+$/, '$1')
+    .replace(CON_FILTROS, '/categorias/$1/pagina/$2');
   const m = /^\/(categoria|producto)s?\/(.+)$/i.exec(nueva);
 
   if (m && m[1].toLowerCase() === 'producto') {

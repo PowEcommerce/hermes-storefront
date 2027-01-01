@@ -103,8 +103,8 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 |---|---|---|
 | `/` | Los **page blocks** de la home (`content.home()`); si la marca no tiene ninguno, banner de la marca + destacados (`catalog.products`) | estático + ISR (tags `home-page-blocks`, `products`…) |
 | `/pages/[slug]` | Landings del backoffice (`content.landing(slug)`), la misma URL que usan las marcas | ISR: se arma en la primera visita (tags `landings`, `landing-<slug>`). Despublicada con destino, redirige ahí |
-| `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | dinámico, datos cacheados por tags |
-| `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | dinámico, datos cacheados por tags |
+| `/info/[path]` | Páginas del backoffice (envíos, cambios, términos), con el HTML sanitizado | ISR (tag `static-content-<path>`) |
+| `/categorias/[slug]`, `/categorias/[slug]/pagina/[n]` | PLP con filtros de `catalog.filters` (color, talle, propiedades), orden y paginación en la URL; en la primera página, los bloques que la marca arma arriba y abajo de los productos ([`lib/franja.ts`](./lib/franja.ts)); texto y preguntas frecuentes de la categoría | ISR (tags `products`, `category-<slug>`). Con filtros u orden en la URL la dibuja `app/categorias-con-filtros` en cada visita, sin cambiar la dirección ([`middleware.ts`](./middleware.ts)) |
 | `/productos/[slug]` | PDP: fotos, precio, color (`?color=`), talle con stock, cantidad, agregar al carrito, solapas; reseñas si la app está prendida (`settings/integrations`) | dinámico, datos cacheados por tags |
 | `/buscar?q=` | Búsqueda. Con la app **buscador inteligente** prendida: `catalog.search` (sinónimos, corrección, reglas y redirecciones del backoffice) y medición de búsquedas, clics, carrito y compras; sin la app, la búsqueda del listado (`catalog.products({ q })`) | dinámico |
 | `/carrito` | Líneas con +/−/quitar, cupón, totales, envío gratis, **Finalizar compra** | sin caché |
@@ -116,7 +116,7 @@ Las escribe `hermes link` en `.env` (ver [`.env.example`](./.env.example)):
 | `/api/cuenta/refresh` | Renueva la sesión del comprador (refresh rotativo) | — |
 | `/api/carrito/resumen` | Cantidad para el badge del header | — |
 | `/api/carrito/regalos` | Los «Productos para regalar» del carrito (`null` sin la app) | — |
-| `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app) | — |
+| `/api/buscador/sugerencias` | Sugerencias del panel del buscador inteligente (404 sin la app, 503 si no se pudo buscar) | — |
 | `/api/hermes/search-events` | Medición del buscador inteligente: reenvía los eventos a Hermes con la IP del comprador (`createSearchEventsRoute`) | — |
 | `/gp-firebase.js` | Service worker de push de Go Personal (con el push prendido en la app; si no, 404) | dinámico |
 | `/robots.txt`, `/sitemap.xml` (índice), `/sitemap_categorias.xml`, `/sitemap_productos.xml`, `/sitemap_informacion.xml` | Para los buscadores (ver *SEO*) | dinámico |
@@ -160,9 +160,9 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 - **RichText:** el HTML del backoffice se **sanitiza en el servidor**
   ([`lib/sanitize.ts`](./lib/sanitize.ts), `sanitize-html` con lista blanca:
   sin `<script>`, `on*`, `style`; iframes sólo de YouTube/Vimeo).
-- **Imágenes:** originales del CDN de la marca con `<img>`/`<picture>`
-  (arte mobile hasta 767px), sin optimizador (sin costo de transformación).
-  Sólo el primer bloque carga con prioridad; el resto, lazy.
+- **Imágenes:** en los tamaños fijos del CDN (ver [Fotos](#fotos)), con
+  `<img>`/`<picture>` (arte mobile hasta 767px). Sólo el primer bloque carga con
+  prioridad; el resto, lazy.
 - **Links:** `resolveHref` ([`lib/links.ts`](./lib/links.ts)) pasa los links
   absolutos al dominio de la marca (`HERMES_BRAND_HOSTS`) a rutas de la
   tienda y agrega `https://` a los que vienen sin esquema. Las rutas salen
@@ -174,6 +174,43 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   home armada con su nombre, destacados y categorías. En `hermes dev` lleva
   un aviso («Esta es la home de ejemplo: cargá la tuya desde el admin
   (Contenido › Página de inicio)»); en producción, no.
+
+### Fotos
+
+Las fotos las achica el CDN de Hermes, en AVIF o WebP según el navegador. Los
+tamaños son **fijos y los mismos para todas las tiendas**: cada combinación de
+foto, ancho y calidad se factura una vez por mes, y un ancho inventado se
+multiplica por todo el catálogo. Por eso no se pide un ancho: se dice para qué es
+la foto.
+
+```tsx
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
+
+<img {...fotoProps(p.image, 'tarjeta', SIZES.grilla)} alt={p.title} loading="lazy" />
+```
+
+| Uso | Para qué | Anchos |
+|---|---|---|
+| `miniatura` | carrito, buscador, listas chicas | 128, 256, 360, 480 |
+| `tarjeta` | tarjeta de producto, categorías | 360, 480, 664 |
+| `ficha` | la foto grande del producto | 880, 1080, 1440 |
+| `banner` | banners, heros y fotos de los bloques | 768, 1080, 1440, 2000, 2880 |
+
+- El tercer dato es el `sizes`: **lo que mide la caja en la pantalla**, no el
+  tamaño de la foto. Están todos en [`lib/fotos.ts`](./lib/fotos.ts): si cambiás
+  una grilla, cambiá su línea.
+- Para un `<source>`, `fotoSrcSet(url, uso)`; donde entra una sola dirección (el
+  `poster` de un video, un fondo de CSS), `fotoSrc(url, uso)`.
+- No escribas `/cdn-cgi/image/…` a mano ni uses `next/image`: `test/fotos.test.ts`
+  falla si aparece cualquiera de los dos.
+- Un SVG, un GIF o una foto de otro sitio salen como están. Si el CDN no puede
+  achicar una, se muestra la original
+  ([`RespaldoDeFotos`](./components/RespaldoDeFotos.tsx), en el layout). El `poster`
+  de un video no tiene respaldo —el navegador no avisa si falla—: se ve el fondo
+  hasta que el video arranca.
+- Van con el archivo original el logo y las fotos pegadas en un texto del
+  backoffice.
 
 ### SEO
 
@@ -193,10 +230,13 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   AggregateRating (ficha), ItemList y FAQPage (categoría).
 - **URLs viejas** (las que cargue la marca en la app «Redirecciones» y las de
   un sitio anterior en VTEX): si la ruta no es de la tienda, el middleware pregunta a `v2/redirects/resolve` y responde 301 o 410.
-  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino. Si Hermes no
+  Los parámetros de medición (`gclid`, `utm_*`…) pasan al destino; menos en una
+  landing o una `/info` mudadas o pedidas en mayúsculas: esas páginas se guardan
+  enteras y no leen la query. Si Hermes no
   contesta, 503 con `Retry-After`: un 404 sacaría la página de Google. La
   respuesta queda 5 minutos en el borde; las páginas de la tienda no consultan
-  nada, salvo la lista de las dadas de baja (410), guardada
+  nada, salvo una categoría que trae medición (¿se mudó?) y la lista de las
+  dadas de baja (410), guardada
   ([`lib/bajas.ts`](./lib/bajas.ts)): una baja nueva tarda hasta unos 10
   minutos en verse. **Si agregás una página en `app/`, sumala a `PROPIAS`** en
   `lib/urls.ts` (hay un test que lo controla).
@@ -288,8 +328,10 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   eventos de ecommerce ya vienen: listados, búsqueda, ficha, carrito y «Finalizar compra»
   ([`components/Medir.tsx`](./components/Medir.tsx), `AddToCart` y `CartLine`), y
   la compra (`purchase`) en `/checkout/vuelta`, una vez y sólo con el pago
-  acreditado. Si cambiás esas pantallas, conservalos: ver la guía de agencias,
-  «Google Tag Manager». Sin contenedor: nada.
+  acreditado. En la ficha, abrir la solapa «Guía de talles» (o «Tabla de talles»)
+  manda `click_tabla_talle`; si la abrís con un botón propio, ponele
+  `data-guia-de-talles`. Si cambiás esas pantallas, conservalos: ver la guía de
+  agencias, «Google Tag Manager». Sin contenedor: nada.
 - **Buscador inteligente** (app `buscador-inteligente` del App Store de Hermes).
   El header pregunta `hermes.catalog.searchEnabled()` (nunca tira; tag
   `settings`, así prender o apagar la app se ve al toque). Prendida: panel con
@@ -327,6 +369,15 @@ Si movés la home o las categorías, mantené estas dos rutas: son las que abre 
   la spec como red de seguridad (60 s / 1 h). Cuando algo cambia en el
   backoffice, Hermes llama a `/api/hermes/revalidate` y se purgan esos tags.
   Carrito, cuenta y checkout nunca se cachean.
+  En el hosting de Hermes, `hermesCache()` ([`open-next.config.ts`](./open-next.config.ts))
+  guarda además las páginas estáticas (la home, las landings, las categorías sin
+  filtros, `/info`): se sirven sin
+  rearmarlas y, cuando llega una purga, se muestra la copia anterior mientras se
+  arma la nueva. La ficha lee la URL (el color): de ésa el hosting guarda una
+  copia por URL durante un minuto (`RUTAS_IGUALES_PARA_TODOS` en
+  [`lib/security-headers.ts`](./lib/security-headers.ts)), salvo que la API haya
+  fallado mientras se armaba (`components/MarcaDeFalla.tsx`, en el layout). **No
+  leas cookies ni la sesión en la ficha**: lo que ve una persona lo verían las demás.
 - **Comprador en cookies httpOnly** ([`lib/cookies.ts`](./lib/cookies.ts)):
   `hermes_cart` (token `crt_`, 30 días), `hermes_customer` (access, 15 min) y
   `hermes_customer_refresh`. El navegador nunca ve los tokens; todo pasa por

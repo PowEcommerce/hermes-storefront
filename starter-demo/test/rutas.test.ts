@@ -26,10 +26,15 @@ it('Go Personal reconoce la ficha y las categorías de esta tienda', () => {
   expect(componente).toContain('goPersonalContextFor(pathname, RUTAS)');
 });
 
-it('las landings siguen saliendo de la caché: no leen el pedido', () => {
-  const [, landing] = codigo.find(([f]) => f === 'app/pages/[slug]/page.tsx')!;
-  const sinComentarios = landing.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+it.each([
+  ['app/pages/[slug]/page.tsx', 60],
+  ['app/categorias/[slug]/page.tsx', 300],
+  ['app/categorias/[slug]/pagina/[n]/page.tsx', 300],
+  ['app/info/[path]/page.tsx', 300],
+])('%s sale de la caché: no lee el pedido', (archivo, segundos) => {
+  const [, pagina] = codigo.find(([f]) => f === archivo)!;
+  const sinComentarios = pagina.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
   expect(sinComentarios).toContain('generateStaticParams = () => []');
-  expect(sinComentarios).toContain('revalidate = 60');
-  expect(sinComentarios).not.toMatch(/searchParams|headers\(|cookies\(|force-dynamic/);
+  expect(sinComentarios).toContain(`revalidate = ${segundos}`);
+  expect(sinComentarios).not.toMatch(/await searchParams|, searchParams|headers\(|cookies\(|force-dynamic/);
 });

@@ -7,6 +7,7 @@ import {
   CARPETA_EN_EL_REPO,
   CreateError,
   TEMPLATES,
+  VERSION,
   VERSIONES_PUBLICADAS,
   type Ctx,
   ajustarPackageJson,
@@ -19,6 +20,8 @@ import {
   nodeSoportado,
 } from '../src/create';
 import { NPMRC_TIENDA, copiarTemplate, seCopia } from '../src/template';
+// @ts-expect-error: un script de publicación, sin tipos
+import { faltantes, laMasAlta, subpathsDeLasPlantillas, subpathsEn } from '../scripts/subpaths-del-sdk.mjs';
 
 const STARTER = fileURLToPath(new URL('../../../starter', import.meta.url));
 const RAIZ = fileURLToPath(new URL('../../../', import.meta.url));
@@ -83,6 +86,11 @@ async function loguearCli(dir: string) {
     JSON.stringify({ sessions: { 'https://api.pow.la': { token: 'hct_x', expires_at: new Date(Date.now() + 86400e3).toISOString() } } }),
   );
 }
+
+it('la versión que muestra --help es la del package.json', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  expect(VERSION).toBe(pkg.version);
+});
 
 describe('create-store', () => {
   it('copia el template sin secretos ni builds, pone el nombre y la versión publicada del SDK', async () => {
@@ -344,6 +352,25 @@ describe('helpers', () => {
     expect(VERSIONES_PUBLICADAS[sdk.name]).toBe(`^${sdk.version}`);
     const cli = JSON.parse(await readFile(new URL('../../cli/package.json', import.meta.url), 'utf8'));
     expect(VERSIONES_PUBLICADAS[cli.name]).toBe(`^${cli.version}`);
+  });
+
+  it('el SDK del repo trae todos los subpaths que importan las plantillas', async () => {
+    const sdk = JSON.parse(await readFile(new URL('../../storefront/package.json', import.meta.url), 'utf8'));
+    const usados = subpathsDeLasPlantillas();
+    expect(usados).toEqual(expect.arrayContaining(['.', './next', './fotos']));
+    expect(faltantes(usados, sdk.exports)).toEqual([]);
+    // Y si falta uno, el control de publish.yml lo nombra.
+    const { './fotos': _, ...sinFotos } = sdk.exports;
+    expect(faltantes(usados, sinFotos)).toEqual(['./fotos']);
+    expect(faltantes(usados, null)).toEqual(usados);
+  });
+
+  it('lee los imports de una línea, de varias y los dinámicos, y elige la versión que instala npm', () => {
+    expect(subpathsEn(`import {\n  a,\n} from '@hermesecommerce/storefront/gtm'; await import("@hermesecommerce/storefront/next"); import type { B } from '@hermesecommerce/storefront';`)).toEqual(['./gtm', './next', '.']);
+    expect(subpathsEn(`import x from '@hermesecommerce/storefront-otro';`)).toEqual([]);
+    expect(laMasAlta(['0.8.9', '0.8.10', '0.8.2'])).toBe('0.8.10');
+    expect(laMasAlta('0.8.0')).toBe('0.8.0');
+    expect(laMasAlta([])).toBeUndefined();
   });
 
   it('el starter real del repo: sus file: tienen versión publicada y no se copia nada privado', async () => {

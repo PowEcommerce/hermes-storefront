@@ -1,8 +1,9 @@
 /**
  * Los eventos de ecommerce de GA4 que manda la tienda: `view_item_list`,
  * `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart` y
- * `begin_checkout`; y `search`, la búsqueda. Los del envío y el pago los manda el checkout hosteado, y
- * `purchase` está en `gtm.ts`.
+ * `begin_checkout`; `search`, la búsqueda, y `click_tabla_talle`, la guía de
+ * talles. Los del envío y el pago los manda el checkout hosteado, y `purchase`
+ * está en `gtm.ts`.
  *
  * Los nombres, los campos y las cuentas son los mismos que usan las demás
  * tiendas de Hermes, para que un reporte compare peras con peras:
@@ -43,6 +44,18 @@ export interface GtmEvent<N extends string = string> {
 export interface GtmSearchEvent {
   event: 'search';
   search_term: string;
+}
+
+/**
+ * Se abrió la guía de talles de una ficha. Los datos van sueltos, sin
+ * `ecommerce`, y son los del `view_item` de esa ficha: con otro `item_id` GA4 no
+ * cruza los dos eventos del mismo producto.
+ */
+export interface GtmSizeGuideEvent {
+  event: 'click_tabla_talle';
+  item_id: string;
+  item_name: string;
+  item_category: string;
 }
 
 /** Un listado: la categoría (`id` = su slug) o la búsqueda. */
@@ -174,6 +187,13 @@ export const gtmViewItemFrom = seguro(
     return item && { event: 'view_item', ecommerce: { currency: options.currency ?? 'ARS', value: item.price, items: [item] } };
   },
 );
+
+/** Abrir la guía de talles: el `view_item` de la ficha → `click_tabla_talle`. */
+export const gtmSizeGuideFrom = seguro((viewItem: GtmEvent | null | undefined): GtmSizeGuideEvent | null => {
+  const item = viewItem?.event === 'view_item' ? viewItem.ecommerce.items?.[0] : null;
+  if (!item?.item_id) return null;
+  return { event: 'click_tabla_talle', item_id: item.item_id, item_name: item.item_name, item_category: item.item_category };
+});
 
 /** Mostrar los resultados de una búsqueda, los haya o no. Sin término = null. */
 export const gtmSearchFrom = seguro((term: string | null | undefined): GtmSearchEvent | null => {
@@ -343,7 +363,7 @@ export const gtmBeginCheckoutFrom = seguro((cart: GtmCart | null | undefined): G
  * nunca tira. Sin `dataLayer` (lo crea el script de `gtmScript`: la marca no tiene
  * contenedor) o con null, no hace nada.
  */
-export function trackGtm(event: GtmEvent | GtmSearchEvent | null | undefined): boolean {
+export function trackGtm(event: GtmEvent | GtmSearchEvent | GtmSizeGuideEvent | null | undefined): boolean {
   try {
     if (!event || typeof window === 'undefined') return false;
     const { dataLayer } = window as unknown as { dataLayer?: unknown };
@@ -378,4 +398,70 @@ export function trackGtmSearch(search: GtmSearchEvent | null | undefined): boole
   } catch {
     return false;
   }
+}
+
+/** «Guía de talles», «TABLA DE TALLES», «Guia talle y cuidados». «Detalles» o «¿Qué talle soy?», no. */
+const GUIA_DE_TALLES = /\b(guia|tabla)s? (de )?(los )?talles?\b/;
+
+/** ¿Este título es el de la guía de talles? No mira acentos, mayúsculas ni espacios. */
+export function isSizeGuideTitle(title: string | null | undefined): boolean {
+  const plano = String(title ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+  return GUIA_DE_TALLES.test(plano.toLowerCase());
+}
+
+/**
+ * El control de la guía que se está por ABRIR con este toque, si es uno:
+ *  - lo marcado con `data-guia-de-talles` (un botón propio, con cualquier texto);
+ *  - la solapa (`<summary>`) cuyo título es el de la guía. Adentro de una ventana
+ *    no: ahí es una solapa de la guía que ya se abrió.
+ */
+function abreLaGuia(tocado: Element): boolean {
+  const summary = tocado.closest('summary');
+  const marcado = tocado.closest('[data-guia-de-talles]');
+  // Con la marca en el <details>, lo que abre es su título, no el contenido.
+  const control =
+    (marcado?.tagName === 'DETAILS' ? summary : marcado) ??
+    (summary && isSizeGuideTitle(summary.textContent) && !summary.closest('dialog,[role="dialog"],[aria-modal="true"]')
+      ? summary
+      : null);
+  if (!control) return false;
+  // Ya estaba abierta: este toque la cierra (o no hace nada).
+  return !(
+    control.closest('summary')?.parentElement?.hasAttribute('open') ||
+    control.getAttribute('aria-expanded') === 'true' ||
+    control.getAttribute('aria-selected') === 'true'
+  );
+}
+
+/**
+ * Mide la guía de talles de la ficha: desde que se llama, empuja
+ * `click_tabla_talle` cada vez que alguien la abre (con el mouse, el dedo o el
+ * teclado). Cerrarla no cuenta. Recibe el `view_item` de esa ficha y devuelve la
+ * función que deja de escuchar, para un `useEffect`:
+ *
+ * ```tsx
+ * useEffect(() => watchGtmSizeGuide(viewItem), [viewItem]);
+ * ```
+ *
+ * Reconoce sola la solapa (`<details>`) titulada «Guía de talles» o «Tabla de
+ * talles». A un botón propio, o a una solapa con otro título, ponele
+ * `data-guia-de-talles`. Con null (sin contenedor) no escucha. Nunca tira.
+ */
+export function watchGtmSizeGuide(viewItem: GtmEvent | null | undefined): () => void {
+  const evento = gtmSizeGuideFrom(viewItem);
+  if (!evento || typeof document === 'undefined') return () => {};
+  const alTocar = (e: MouseEvent) => {
+    try {
+      // Después del toque: los tags no demoran la guía.
+      if (abreLaGuia(e.target as Element)) setTimeout(() => trackGtm(evento));
+    } catch {
+      // Medir nunca frena la tienda.
+    }
+  };
+  // En captura: ve la solapa como estaba antes del toque, y no la tapa un `stopPropagation`.
+  document.addEventListener('click', alTocar, true);
+  return () => document.removeEventListener('click', alTocar, true);
 }

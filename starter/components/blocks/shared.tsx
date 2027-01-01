@@ -2,7 +2,10 @@
 // colores del backoffice y el texto + botones encima de una imagen.
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
-import type { NormalizedBlock, PageBlockType } from '@hermesecommerce/storefront';
+import type { BlockSpan, NormalizedBlock, PageBlockType } from '@hermesecommerce/storefront';
+import { fotoProps, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
+import { sizesDeBloque } from '@/lib/fotos';
+import { esContacto } from '@/lib/links';
 import { lugarDeLasFotos } from '@/lib/medidas';
 
 /** Un bloque normalizado de un tipo puntual. */
@@ -26,7 +29,7 @@ export function color(v: unknown): string | undefined {
 
 const esExterno = (href: string) => /^[a-z][a-z0-9+.-]*:/i.test(href);
 
-/** Link de un bloque: <Link> si es de la tienda, <a target=_blank> si sale; sin href, sólo el contenido. */
+/** Link de un bloque: <Link> si es de la tienda, <a> si sale (en otra pestaña, salvo un teléfono o un mail); sin href, sólo el contenido. */
 export function BlockLink({
   href,
   className,
@@ -48,7 +51,7 @@ export function BlockLink({
     );
   if (esExterno(href))
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style} aria-label={label}>
+      <a href={href} {...(esContacto(href) ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={className} style={style} aria-label={label}>
         {children}
       </a>
     );
@@ -59,9 +62,13 @@ export function BlockLink({
   );
 }
 
+/** Un bloque de todo el ancho. */
+const ENTERO: BlockSpan = { xs: 12, md: 12 };
+
 /**
- * Imagen original del CDN de la marca, sin pasar por ningún optimizador (no
- * hay costo de transformación): <picture> con el arte mobile hasta 767px.
+ * La foto de un bloque, en los tamaños de `banner` del CDN: <picture> con el arte
+ * mobile hasta 767px. `span` es el ancho del bloque en la grilla y `parte`, cuánto
+ * de él ocupa la foto en compu; con otra caja, `sizes` a mano.
  * Cada foto reserva su alto con las medidas del archivo (lib/medidas.ts), así lo
  * de abajo no salta cuando llega. Con `altoFijo`, el alto ya lo pone el CSS y no
  * se piden.
@@ -72,6 +79,10 @@ export async function BlockImage({
   alt,
   priority,
   altoFijo = false,
+  span = ENTERO,
+  parte,
+  recortada = false,
+  sizes,
   className = 'block h-auto w-full',
 }: {
   image: string | null | undefined;
@@ -79,6 +90,11 @@ export async function BlockImage({
   alt: string;
   priority: boolean;
   altoFijo?: boolean;
+  /** Sin una foto de celular, la de compu llena ahí una caja alta (lib/fotos.ts). */
+  recortada?: boolean;
+  span?: BlockSpan;
+  parte?: number;
+  sizes?: string;
   className?: string;
 }) {
   const src = texto(image);
@@ -87,11 +103,12 @@ export async function BlockImage({
   if (!principal) return null;
   const celular = mobile && mobile !== principal ? mobile : null;
   const lugar = altoFijo ? {} : await lugarDeLasFotos(principal, celular);
+  const mide = sizes ?? sizesDeBloque(span, { parte, recortada: recortada && !celular });
   return (
     <picture>
-      {celular && <source media="(max-width: 767px)" srcSet={celular} {...lugar.celular} />}
+      {celular && <source media="(max-width: 767px)" srcSet={fotoSrcSet(celular, 'banner', lugar.celular?.width) ?? celular} sizes={mide} {...lugar.celular} />}
       <img
-        src={principal}
+        {...fotoProps(principal, 'banner', mide, lugar.compu?.width)}
         alt={alt}
         {...lugar.compu}
         loading={priority ? 'eager' : 'lazy'}

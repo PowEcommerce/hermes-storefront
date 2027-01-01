@@ -110,6 +110,16 @@ export function rellenarPath(
   });
 }
 
+/**
+ * Anota en el pedido de OpenNext que la API falló. Una página que siguió sin
+ * ese dato no puede reemplazar a la copia guardada (ver `opennext.ts`).
+ */
+function anotarFalla(): void {
+  const als = (globalThis as { __openNextAls?: { getStore?: () => { hermesFalla?: boolean } | undefined } }).__openNextAls;
+  const pedido = als?.getStore?.();
+  if (pedido) pedido.hermesFalla = true;
+}
+
 export class Transport {
   constructor(private readonly cfg: TransportConfig) {}
 
@@ -183,6 +193,7 @@ export class Transport {
     try {
       response = await this.cfg.fetch(url, init);
     } catch (cause) {
+      anotarFalla();
       throw new HermesApiError({
         status: 0,
         message: `No se pudo conectar con la API de Pow (${method} ${req.path}): ${(cause as Error)?.message ?? cause}`,
@@ -202,6 +213,7 @@ export class Transport {
     }
 
     if (!response.ok) {
+      if (response.status >= 500 || response.status === 429) anotarFalla();
       const errores = mensajesDeError(data);
       const retry = response.headers.get('Retry-After');
       const reqId =

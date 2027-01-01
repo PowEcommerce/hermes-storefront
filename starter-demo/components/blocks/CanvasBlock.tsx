@@ -2,6 +2,7 @@ import type { SkuProduct } from '@hermesecommerce/storefront';
 import { anclaDe, conFotoDeFondo, leerCanvas, seMueveSinParar, type BloqueCanvas, type Canvas, type ContenidoDePieza, type Pieza } from '@/lib/canvas';
 import { cardsFor, type ProductCardData } from '@/lib/catalog';
 import type { ProductsByCategory } from '@/lib/content';
+import { sizesDeFilaDeTarjetas } from '@/lib/fotos';
 import { ProductCard } from '@/components/ProductCard';
 import { Caja, Carrusel, FilaDeTarjetas } from './canvas/alPedido';
 import { Slide } from './canvas/Slide';
@@ -57,20 +58,20 @@ export function CanvasBlock({ block, priority, ...productos }: ProductosDeLaPagi
   const canvas = canvasParaDibujar(block, productos);
   if (!canvas) return null;
 
-  const fila = ({ contenido: c }: Pieza) =>
+  const fila = ({ contenido: c, caja }: Pieza) =>
     c.tipo === 'products' && (
       <div data-productos="">
         <FilaDeTarjetas columnas={c.columnas}>
           {tarjetasDe(c, productos).map((p, i) => (
             <li key={p.key} data-despues-compu={i >= c.columnas ? '' : undefined} data-despues-celular={i >= 3 ? '' : undefined}>
-              <ProductCard product={p} variante="chica" />
+              <ProductCard product={p} sizes={sizesDeFilaDeTarjetas(block.span.md, caja.w / 12, c.columnas)} variante="chica" />
             </li>
           ))}
         </FilaDeTarjetas>
       </div>
     );
   const slides = canvas.slides.map((slide, i) => (
-    <Slide key={i} slide={slide} canvas={canvas} indice={i} prioridad={priority && i === 0} productos={fila} />
+    <Slide key={i} slide={slide} canvas={canvas} span={block.span} indice={i} prioridad={priority && i === 0} productos={fila} />
   ));
   const seMueve = seMueveSinParar(canvas);
   const varios = slides.length > 1;

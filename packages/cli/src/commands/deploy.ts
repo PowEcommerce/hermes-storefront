@@ -3,12 +3,12 @@ import { basename, dirname, join, relative } from 'node:path';
 import { Deployment, GitDelDeploy, HermesApi, PedidoDeDeploy } from '../api';
 import { Parsed, str } from '../args';
 import {
-  OPEN_NEXT_CONFIG,
   WRANGLER_JSONC,
   assetsDe,
   branchDeGit,
   leerConfigWrangler,
   modulosDelWorker,
+  openNextConfig,
 } from '../bundle';
 import { API_DEFAULT, Ctx, VERSION } from '../context';
 import { normalizarApi } from '../credentials';
@@ -73,7 +73,8 @@ async function proyectoDeploy(ctx: Ctx): Promise<Proyecto> {
 async function asegurarConfig(ctx: Ctx, sal: Salida): Promise<void> {
   const creados: string[] = [];
   if (!(await existe(join(ctx.cwd, 'open-next.config.ts')))) {
-    await writeFile(join(ctx.cwd, 'open-next.config.ts'), OPEN_NEXT_CONFIG);
+    const conCache = await existe(join(ctx.cwd, 'node_modules', '@hermesecommerce', 'storefront', 'dist', 'opennext.js'));
+    await writeFile(join(ctx.cwd, 'open-next.config.ts'), openNextConfig(conCache));
     creados.push('open-next.config.ts');
   }
   if (!(await existe(join(ctx.cwd, 'wrangler.jsonc'))) && !(await existe(join(ctx.cwd, 'wrangler.json')))) {

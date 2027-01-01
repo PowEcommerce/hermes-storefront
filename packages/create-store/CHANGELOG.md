@@ -1,5 +1,51 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.10.0
+
+- Las tiendas nuevas nacen con **caché en el hosting**: las páginas estáticas se
+  sirven sin rearmarlas y se purgan solas cuando la marca cambia algo; de la
+  ficha se guarda una copia por URL durante un minuto. Para sumarla a una tienda
+  ya creada: `@hermesecommerce/storefront` 0.8 y, del template,
+  `open-next.config.ts`, el header de `RUTAS_IGUALES_PARA_TODOS`
+  (`lib/security-headers.ts`) y `components/MarcaDeFalla.tsx` en el layout.
+- **Las categorías y `/info` son estáticas** (ISR), como la home y las landings: se
+  arman en la primera visita y se renuevan con la purga. Las direcciones, el
+  canonical y los filtros sin JavaScript no cambian: con filtros u orden en la URL,
+  el middleware se la da a `app/categorias-con-filtros`, que la arma en cada visita;
+  también si se mudó y la visita trae los parámetros de una campaña, para no perderlos.
+- **Productos para regalar** en el carrito: con la app prendida, ofrece los que
+  cargó la marca (`lib/para-regalar.ts`). El ítem gratis de una promoción se ve con
+  la cantidad fija, sin −/+ ni «Quitar».
+- **Las fotos salen achicadas del CDN de Hermes**, en los tamaños fijos de la
+  plataforma, en lugar de los archivos originales: se dice para qué es cada una
+  (`miniatura`, `tarjeta`, `ficha` o `banner`) y no se inventan anchos. Lo que mide
+  cada caja está en `lib/fotos.ts`; si el CDN no puede achicar una, se muestra la
+  original (`components/RespaldoDeFotos.tsx`), y `test/fotos.test.ts` no deja escribir
+  un tamaño a mano ni usar `next/image`. Para sumarlo a una tienda ya creada:
+  `@hermesecommerce/storefront` 0.8, esos tres archivos y `fotoProps` en cada `<img>`.
+- Las tiendas nuevas traen **`AGENTS.md`**, la guía para programar con un agente.
+- **Go Personal: un pedido de contenido por vista**, también al buscar otra cosa
+  desde los resultados; el carrito pide el suyo al abrirse y después sólo
+  actualiza el estado (`components/GoPersonal.tsx`).
+- **La guía de talles se mide sola**: con un contenedor de Google Tag Manager, abrir
+  la solapa «Guía de talles» de la ficha manda `click_tabla_talle` con ese producto.
+  Para sumarlo a una tienda ya creada: `@hermesecommerce/storefront` 0.8 y la línea
+  de `watchGtmSizeGuide` en `components/Medir.tsx`. A un botón propio, ponele
+  `data-guia-de-talles`.
+- Los **6 segundos** de cada lectura cubren también el cuerpo de la respuesta, no
+  sólo el comienzo.
+- Si no se pudo saber qué filtros tiene una categoría, la página da error en vez de
+  mostrar todos los productos como si no se hubiera filtrado.
+- **Buscador inteligente**: si no se pudo buscar, el panel lo dice en vez de mostrar
+  que no hay resultados, y no se mide como una búsqueda vacía
+  (`/api/buscador/sugerencias` contesta 503).
+- **Ingreso**: el mensaje de error es siempre el mismo con un dato mal, y los errores
+  de la cuenta van al log sin el contenido de la respuesta (`app/cuenta/actions.ts`
+  y `detalleSinDatos` en `lib/errors.ts`). Conviene copiarlo a una tienda ya creada.
+- Un link a un teléfono o a un mail se abre en el lugar, no en otra pestaña.
+- Una dirección de producto que la API rechaza (`/productos/<script>`) es un 404, y
+  un espacio de más en la de una categoría redirige a la buena.
+
 ## 0.9.0
 
 Las tiendas nuevas (demo y skeleton) nacen con:

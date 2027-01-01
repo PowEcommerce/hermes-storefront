@@ -90,6 +90,15 @@ la prende, la apaga y le elige el color en Hermes; si no eligió uno, el color e
 a una tienda que ya tenés:
 [README del SDK](../packages/storefront/README.md), «Barra de carga y clicks».
 
+### Las fotos, en tamaños fijos
+
+Las tiendas nuevas piden las fotos ya achicadas al CDN de Hermes, en AVIF o WebP.
+Los tamaños son los mismos para todas y **no se pueden agregar otros**: cada
+combinación de foto, ancho y calidad se factura una vez por mes. En el código se
+dice para qué es la foto (`miniatura`, `tarjeta`, `ficha` o `banner`) y el
+navegador elige según la pantalla:
+[README del SDK](../packages/storefront/README.md), «Fotos».
+
 ---
 
 ## Deploy en Hermes
@@ -630,6 +639,7 @@ los mandan todos**, con los mismos campos que el resto de las tiendas de Hermes
 | `select_item` | La tienda: categoría y búsqueda | Al tocar un producto del listado |
 | `search` | La tienda: búsqueda | Al mostrar los resultados, los haya o no. De nuevo con otro término, filtro u orden; al pasar de página, no |
 | `view_item` | La tienda: ficha | Al mostrarla, y al elegir otro color |
+| `click_tabla_talle` | La tienda: ficha | Cada vez que se abre la guía de talles. Desde la 0.8.0 de `@hermesecommerce/storefront` |
 | `add_to_cart` | La tienda | Cuando la API confirmó que se agregó, con las unidades que entraron |
 | `remove_from_cart` | La tienda: carrito | Al quitar o restar, con las unidades que salieron. Sumar no manda nada |
 | `view_cart` | La tienda: carrito | Al entrar, si tiene productos |
@@ -672,6 +682,7 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 | Resultados de una búsqueda | `gtmSearchFrom(termino)`, y en el navegador `trackGtmSearch(evento)` en vez de `trackGtm`: ya evita repetirla |
 | Toque en un producto | `gtmSelectItemFrom(eventoDelListado, variantId)` |
 | Ficha | `gtmViewItemFrom(producto, { brand, category, variant, optionId })`. `variant` y `optionId` sólo si se eligió otro color: la respuesta de `changeVariant` y el id del color |
+| Guía de talles | `watchGtmSizeGuide(viewItem)` en un `useEffect` de la ficha: reconoce sola la solapa «Guía de talles» o «Tabla de talles» |
 | Agregar | `gtmAddToCartFrom(data)`, con la respuesta de `cart.addLine` |
 | Quitar o restar | `gtmRemoveFromCartFrom(linea, unidades)` |
 | Carrito | `gtmViewCartFrom(cart)` |
@@ -680,6 +691,11 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
 - **Agregar**: el navegador no llama a la API, así que tu Server Action tiene que
   devolver el evento (`evento: gtmAddToCartFrom(data)`) y el botón lo empuja con
   `trackGtm(r.evento)`.
+- **Guía de talles con un botón propio**: ponele el atributo `data-guia-de-talles`
+  (y `aria-expanded` si también la cierra), o medila vos con
+  `trackGtm(gtmSizeGuideFrom(viewItem))`. Una de las dos, no ambas: se contaría
+  doble. En una tienda ya creada, actualizá el SDK y sumá la línea de
+  `watchGtmSizeGuide` a `MedirVista` (`components/Medir.tsx`).
 - **No esperes a la medición** para agregar, navegar ni ir a pagar.
 - **No sumes datos personales** (mail, teléfono, documento, dirección) a un evento.
   `search` lleva lo que la persona escribió, sin filtrar.
@@ -1362,11 +1378,11 @@ Lo que tiene que hacer la tienda (el starter ya lo trae, ver
 
 | Momento | Atajo |
 |---|---|
-| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname))` |
+| Cada página (home, categoría, búsqueda, checkout) | `goPersonalPage(goPersonalContextFor(pathname, ROUTES))`, con las rutas de tu tienda: sin ellas, una ruta que no sea la de los templates sale como `unknown`. Las funciones se aceptan desde `@hermesecommerce/storefront` 0.8.0; antes, los prefijos: `{ product: ROUTES.product(''), category: ROUTES.category('') }` |
 | Vista de producto (PDP) | `trackGoPersonalProductView(producto.id)` |
 | Agregar al carrito | `trackGoPersonalAddToCart({ productId, quantity, price })` (precio unitario en pesos) |
 | Cambiar cantidad / quitar | `trackGoPersonalQuantityChange({ productId, from, to, price })` |
-| Abrir el carrito | `trackGoPersonalCart(goPersonalCartLines(cart.items))` |
+| Abrir el carrito | `trackGoPersonalCart(goPersonalCartLines(cart.items))`; al cambiar una línea con el carrito abierto, con `{ page: false }` |
 | Compra (vuelta del checkout, con la orden confirmada) | `trackGoPersonalPurchase({ transactionId: order_id })` |
 | Login / registro / logout | `goPersonalLogin({ customerId, email })` / `goPersonalLogout()`; si pasa en una Server Action, la cookie de `goPersonalIdentityCookie` + `consumeGoPersonalIdentity()` |
 

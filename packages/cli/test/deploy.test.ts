@@ -319,7 +319,19 @@ describe('hermes deploy', () => {
     const w = parseJsonc(await readFile(join(t.cwd, 'wrangler.jsonc'), 'utf8')) as any;
     expect(w).toMatchObject({ main: '.open-next/worker.js', assets: { directory: '.open-next/assets' } });
     expect(w.compatibility_flags).toContain('nodejs_compat');
-    await stat(join(t.cwd, 'open-next.config.ts'));
+    // Con un SDK que todavía no trae la caché, la config es la de siempre.
+    expect(await readFile(join(t.cwd, 'open-next.config.ts'), 'utf8')).toContain('defineCloudflareConfig();');
+  });
+
+  it('sin config y con el SDK 0.8+: la que crea guarda las páginas en el hosting', async () => {
+    const t = await proyecto({ config: false });
+    const sdk = join(t.cwd, 'node_modules/@hermesecommerce/storefront/dist');
+    await mkdir(sdk, { recursive: true });
+    await writeFile(join(sdk, 'opennext.js'), '');
+    expect(await main(['deploy', '--yes'], t.ctx)).toBe(0);
+    const config = await readFile(join(t.cwd, 'open-next.config.ts'), 'utf8');
+    expect(config).toContain("from '@hermesecommerce/storefront/opennext'");
+    expect(config).toContain('defineCloudflareConfig(hermesCache())');
   });
 
   it('sin herramientas y sin terminal ni --yes: no instala nada', async () => {

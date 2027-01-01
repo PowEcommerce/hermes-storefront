@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { CartLine } from '@hermesecommerce/storefront';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { trackGoPersonalAddToCart } from '@hermesecommerce/storefront/gopersonal';
 import { trackGtm } from '@hermesecommerce/storefront/gtm';
 import { agregarParaRegalar, quitarLinea } from '@/app/carrito/actions';
 import { CART_EVENT } from '@/components/CartBadge';
+import { SIZES } from '@/lib/fotos';
 import { medirCambioDeLinea } from '@/lib/medir-carrito';
 import { estadosParaRegalar, type EstadoParaRegalar, type LineaParaRegalar, type ProductosParaRegalar as Datos } from '@/lib/para-regalar';
 import { Accion, AvisoDePromocion, PrecioParaRegalar } from './piezas';
@@ -106,7 +108,7 @@ export function BloqueParaRegalar({ datos, lineas, baseCents }: { datos: Datos; 
             return (
               <li key={producto.variant_id} className="grid grid-cols-[80px_1fr] gap-x-4 py-4 last:pb-0">
                 <div className="h-28 w-20 overflow-hidden rounded-brand bg-muted">
-                  {producto.images[0] && <img src={producto.images[0]} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+                  {producto.images[0] && <img {...fotoProps(producto.images[0], 'miniatura', SIZES.carrito)} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
                 </div>
                 <div className="min-w-0 wrap-anywhere">
                   <p className="font-medium">{producto.title}</p>

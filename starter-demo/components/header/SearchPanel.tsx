@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
 import { trackSearchClick } from '@hermesecommerce/storefront/search';
 import { useBloquearScroll, useCerrarConEscape } from '@/lib/hooks';
 import { hrefDeBusqueda, partesResaltadas, type PanelVacio } from '@/lib/buscador';
@@ -38,7 +40,7 @@ export function SearchPanel({
   const campo = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const minimo = buscador?.minCaracteres ?? Infinity;
-  const { datos, de } = useSugerencias(buscador ? q : '', minimo);
+  const { datos, de, fallo } = useSugerencias(buscador ? q : '', minimo);
   useMedirPanel(datos, de);
   useEffect(() => {
     if (abierto) campo.current?.focus();
@@ -104,6 +106,12 @@ export function SearchPanel({
               tab={tab}
             />
           </>
+        ) : fallo ? (
+          <div className={styles.atajos}>
+            <p role="alert" className={styles.rotulo}>
+              No pudimos buscar. Probá de nuevo.
+            </p>
+          </div>
         ) : datos ? (
           <div className={styles.atajos} aria-live="polite">
             {datos.corrected_query && <p className={styles.rotulo}>Mostrando resultados para “{datos.corrected_query}”</p>}
@@ -146,7 +154,7 @@ export function SearchPanel({
                         onClose();
                       }}
                     >
-                      <span className={styles.foto}>{p.image && <img src={p.image} alt="" loading="lazy" />}</span>
+                      <span className={styles.foto}>{p.image && <img {...fotoProps(p.image, 'miniatura', SIZES.buscador)} alt="" loading="lazy" />}</span>
                       <span className={styles.nombre}>{p.title}</span>
                       {p.price && <span className={styles.precio}>{p.price}</span>}
                     </Link>

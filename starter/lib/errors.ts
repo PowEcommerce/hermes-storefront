@@ -31,6 +31,16 @@ export function detalleDeError(e: unknown): string {
 }
 
 /**
+ * Lo mismo para la cuenta (ingreso, registro): sólo qué pedido falló y cómo, sin
+ * el mensaje ni el cuerpo de la respuesta.
+ */
+export function detalleSinDatos(e: unknown): string {
+  if (!isHermesApiError(e)) return e instanceof Error ? e.name : 'error';
+  const pedido = e.requestId ? ` request_id=${e.requestId}` : '';
+  return `${e.request.method} ${e.request.path} → ${e.status} ${e.code}${pedido}`;
+}
+
+/**
  * Errores que una Server Action le pasa a una página por la URL: sólo un
  * CÓDIGO (`?error=checkout`), nunca el mensaje de la API (puede traer HTML
  * del WAF, headers o datos internos). La página lo traduce acá; un código

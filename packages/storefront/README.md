@@ -177,8 +177,8 @@ import { loadGoPersonal, goPersonalPage, goPersonalContextFor, consumeGoPersonal
 useEffect(() => loadGoPersonal(clientId), [clientId]);
 useEffect(() => {
   consumeGoPersonalIdentity();
-  goPersonalPage(goPersonalContextFor(pathname));
-}, [pathname]);
+  goPersonalPage(goPersonalContextFor(pathname, ROUTES)); // ROUTES: las funciones con las que armás los links (desde la 0.8.0)
+}, [pathname, q]); // q = useSearchParams().get('q'): otra búsqueda es otra vista
 
 // app/gp-firebase.js/route.ts — el service worker de push en la raíz del dominio
 import { createGoPersonalServiceWorkerRoute } from '@hermesecommerce/storefront/next';
@@ -189,14 +189,31 @@ export const GET = createGoPersonalServiceWorkerRoute({ client: hermes }); // 40
 | Export | Llamada a Go Personal (`window.gsSDK`) |
 |---|---|
 | `loadGoPersonal(clientId)` | `<script async src="https://sdk.gopersonal.ai/gs-sdk.js">` + `new GSSDK.default(clientId, { provider: 'Custom', singlePage: true })` |
-| `goPersonalPage(goPersonalContextFor(pathname))` | `getContentByContext('home' \| 'category' \| 'search' \| 'checkout' \| 'unknown', …)` |
+| `goPersonalPage(goPersonalContextFor(pathname, ROUTES))` | `getContentByContext('home' \| 'category' \| 'search' \| 'checkout' \| 'unknown', …)` |
 | `trackGoPersonalProductView(productId)` | `getContentByContext('product_detail', { product_id })` + `addInteraction({ event: 'view', item })` |
 | `trackGoPersonalAddToCart({ productId, quantity, price })` | `addInteraction({ event: 'cart', item, quantity, price })` |
 | `trackGoPersonalRemoveFromCart(…)` / `trackGoPersonalQuantityChange({ productId, from, to, price })` | `remove-cart` (o `cart`) con la diferencia |
-| `trackGoPersonalCart(goPersonalCartLines(cart.items))` | `getContentByContext('cart', { cart_items })` + `updateState({ cart })`, o `clean-cart` si está vacío |
+| `trackGoPersonalCart(goPersonalCartLines(cart.items))` | `getContentByContext('cart', { cart_items })` + `updateState({ cart })`, o `clean-cart` si está vacío. Con `{ page: false }`, sólo el estado |
 | `trackGoPersonalPurchase({ transactionId })` | `addInteractionState('cart', { transactionId })` (idempotente por orden) |
 | `goPersonalLogin({ customerId, email })` / `goPersonalLogout()` | `login(id, { email, param_updateCartFromCustomer: true })` / `logout()` |
 | `goPersonalIdentityCookie(…)` + `consumeGoPersonalIdentity()` | Login/logout hechos en una Server Action: cookie corta que aplica la próxima página |
+
+**Una llamada de contenido por vista.** Cada `getContentByContext` borra lo que
+mostró el anterior, así que:
+
+- Pasale tus rutas a `goPersonalContextFor`: `{ product, category, search, cart,
+  checkout }`. `product` y `category` son la función que arma el link
+  (``(slug) => `/${slug}/p` ``) o el prefijo (`'/productos/'`). Sin rutas reconoce
+  las de los templates: `/productos/` y `/categorias/`, y también en singular.
+  **Hasta la 0.7.0** sólo acepta prefijos, y sin rutas reconoce sólo las
+  singulares: ahí pasale `{ product: ROUTES.product(''), category: ROUTES.category('') }`.
+- En la ficha y en el carrito devuelve `null`: ahí la llamada la hacen
+  `trackGoPersonalProductView` y `trackGoPersonalCart`.
+- Si la dirección no dice qué página es (productos y categorías en la raíz),
+  que lo diga la página: `goPersonalPage({ pageType: 'category', category: slug })`.
+  `unknown` espera un momento y no sale si la página dijo cuál es.
+- Al cambiar una línea con el carrito abierto: `trackGoPersonalCart(lineas, { page: false })`.
+- Si se navega antes de que cargue el SDK, sale sólo el contenido de la última página.
 
 `item` es el id del producto de Hermes (el mismo `id` del catálogo que lee Go
 Personal) y `price`, el precio unitario en pesos. Lo que se llama antes de que
@@ -245,6 +262,7 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `gtmSearchFrom(term)` | `search`, para la página de resultados. Lleva el término tal cual |
 | `gtmSelectItemFrom(viewItemList, variantId)` | `select_item`, con la lista y la posición de ese listado |
 | `gtmViewItemFrom(product, { brand, category?, variant?, optionId? })` | `view_item` |
+| `gtmSizeGuideFrom(viewItem)` | `click_tabla_talle` (se abrió la guía de talles), con el producto del `view_item` de esa ficha |
 | `gtmAddToCartFrom(added, { list? }?)` | `add_to_cart`, con la respuesta de `cart.addLine` |
 | `gtmRemoveFromCartFrom(line, units)` | `remove_from_cart` |
 | `gtmViewCartFrom(cart)` / `gtmBeginCheckoutFrom(cart)` | `view_cart` / `begin_checkout`, con el descuento repartido entre los productos |
@@ -252,7 +270,21 @@ devuelve `false` si no hay contenedor o si la medición falla.
 | `trackGtm(event)` | Lo empuja. Cuándo hacerlo una sola vez lo decide la tienda |
 | `trackGtmSearch(search)` | Lo empuja una vez por búsqueda: volver de una ficha o pasar de página no lo repite |
 | `trackGtmPurchase(purchase)` | Lo empuja una sola vez por pedido, aunque se recargue la página |
+| `watchGtmSizeGuide(viewItem)` | Mide sola cada vez que se abre la guía de talles, y devuelve la función que deja de escuchar: ver abajo |
 | `gtmBrandFrom(tenant)` | El `brand` de los eventos (`item_brand`) |
+
+**La guía de talles** (desde la 0.8.0). En la ficha, con el mismo `view_item`:
+
+```tsx
+useEffect(() => watchGtmSizeGuide(viewItem), [viewItem]);
+```
+
+Reconoce la solapa (`<details><summary>`) titulada «Guía de talles» o «Tabla de
+talles», sin mirar acentos ni mayúsculas (la misma regla está en
+`isSizeGuideTitle(title)`). A un botón propio, o a una solapa con otro título,
+ponele el atributo `data-guia-de-talles`. Cuenta cada apertura, no el cierre: en
+un botón que abre y cierra, usá `aria-expanded`. **Si tu tienda ya mandaba
+`click_tabla_talle` a mano, dejá uno solo de los dos.**
 
 ### Barra de carga y clicks (`@hermesecommerce/storefront/navigation`)
 
@@ -329,6 +361,44 @@ la prende y la apaga pero el color es siempre el tuyo.
 La barra sigue al router de Next: `<Link>`, `router.push`, atrás y adelante. Un
 `<a>` común o un formulario recargan la página entera, y ahí avisa el navegador.
 No agrega estilos inline al HTML, así que anda con una CSP con nonce.
+
+### Fotos (`@hermesecommerce/storefront/fotos`)
+
+El CDN de Hermes achica las fotos y elige el formato (AVIF o WebP). Los tamaños
+son una **lista cerrada**: cada combinación de foto, ancho y calidad se factura una
+vez por mes, así que no se pide un ancho, se dice para qué es la foto.
+
+| Uso | Anchos | Calidad |
+|---|---|---|
+| `miniatura` | 128, 256, 360, 480 | 78 |
+| `tarjeta` | 360, 480, 664 | 78 |
+| `ficha` | 880, 1080, 1440 | 85 |
+| `banner` | 768, 1080, 1440, 2000, 2880 | 85 |
+
+```tsx
+import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
+
+// `sizes`: lo que mide la caja en la pantalla.
+<img {...fotoProps(p.image_url, 'tarjeta', '(min-width: 768px) 25vw, 50vw')} alt={p.title} loading="lazy" />
+
+<source media="(max-width: 767px)" srcSet={fotoSrcSet(b.mobile_image, 'banner')} sizes="100vw" />
+<video poster={fotoSrc(b.image, 'banner')} />
+```
+
+| | |
+|---|---|
+| `fotoProps(src, uso, sizes, anchoOriginal?)` | `{ src, srcSet, sizes }` para un `<img>` |
+| `fotoSrcSet(src, uso, anchoOriginal?)` | El `srcSet`, o `undefined` si el CDN no la puede achicar |
+| `fotoSrc(src, uso, anchoOriginal?)` | Una sola dirección |
+| `fotoOriginal(src)` | El archivo original de una foto achicada |
+| `respaldarFotos()` | En el navegador: si el CDN no puede achicar una foto, muestra la original. Llamalo una vez, en un `useEffect` del layout. No alcanza al `poster` de un video ni a un fondo de CSS: el navegador no avisa si fallan |
+| `TAMANOS_DE_FOTO` | La lista, de sólo lectura |
+
+- Sólo achica JPG, PNG y WebP de `https://*.powcdn.com`. Otro sitio, un SVG, un GIF
+  o una que ya viene achicada vuelven tal cual.
+- `anchoOriginal` es lo que mide el archivo, si lo sabés: el CDN no agranda, y los
+  anchos que lo pasan serían los mismos bytes cobrados de nuevo.
+- Sin TypeScript, un uso que no existe cae en el más parecido: nunca en un ancho nuevo.
 
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |
@@ -579,6 +649,46 @@ const { webhook_subscription } = await pow.webhooks.create({
   `cache: 'no-store'`; carrito, checkout y cuenta no llevan nada (Next 15+ no
   cachea `fetch` por defecto).
 - `onTags` en `createRevalidateRoute` para purgar además tu CDN.
+
+### Caché en el hosting de Hermes: `@hermesecommerce/storefront/opennext`
+
+```ts
+// open-next.config.ts
+import { defineCloudflareConfig } from '@opennextjs/cloudflare';
+import { hermesCache } from '@hermesecommerce/storefront/opennext';
+export default defineCloudflareConfig(hermesCache());
+```
+
+Con `hermes deploy` no hay que crear ni configurar nada: el hosting pone el
+binding `HERMES_CACHE`. Fuera del hosting (`hermes preview`, otro proveedor) no
+guarda nada y la tienda anda igual.
+
+- **Páginas estáticas** (ISR): se guardan por deploy. Una versión nueva, un
+  rollback y cada preview arrancan de cero.
+- **Purga**: `soft` sirve la copia anterior y la rearma por detrás, sin esperar
+  una visita; `hard` la vence. Llega a todas las copias en unos 10 segundos.
+  `createRevalidateRoute` purga en el hosting antes de contestar: si no puede,
+  contesta 500 y Hermes reintenta.
+- **Con la API caída** se sigue sirviendo la última copia buena: una página
+  armada con un error de red, un 429 o un 5xx no la reemplaza.
+- **Si el hosting no contesta**, lo espera una sola visita: las demás siguen sin
+  caché hasta que vuelva.
+- **La ficha** (`/productos/<slug>`) lee la URL y por eso es dinámica: el hosting
+  guarda una copia por URL, 60 segundos y hasta 10 minutos más mientras se
+  rearma, si la página lo pide con este header en `next.config.ts`:
+
+  ```
+  Hermes-CDN-Cache-Control: public
+  ```
+
+  Sólo si es igual para todos: se arma sin las cookies ni los headers de la
+  visita. Nunca se guarda una respuesta con `Set-Cookie`, `private`, `no-store`,
+  un `Vary` propio, un error o más de 2 MB, ni una armada con la API fallando
+  (`components/MarcaDeFalla.tsx` de los templates, que va en el layout). Los
+  parámetros con los que puede cambiar son `color`, `talle`, `variant_id` y
+  `main_property_id`; con otro que no sea de medición, va derecho a la tienda.
+
+  `x-hermes-cache: HIT | STALE | MISS | COALESCED` dice cómo salió.
 
 ### Otros frameworks
 

@@ -8,10 +8,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { hermes } from '@/lib/hermes';
 import { getBrand } from '@/lib/brand';
 import { cardFromListado } from '@/lib/catalog';
 import { categoryProductsForBlocks, getHomeBlocks, productsForBlocks } from '@/lib/content';
+import { SIZES } from '@/lib/fotos';
 import { organizacionJsonLd, sitioJsonLd } from '@/lib/jsonld';
 import { metadatos, origenCanonico } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
@@ -132,7 +134,7 @@ async function HomeSinBloques({ nombre }: { nombre: string }) {
               return (
                 <li key={c.id}>
                   <Link href={ROUTES.category(c.slug!)} className={styles.tile}>
-                    <span className={styles.tileFoto}>{img && <img src={img} alt="" loading="lazy" decoding="async" />}</span>
+                    <span className={styles.tileFoto}>{img && <img {...fotoProps(img, 'tarjeta', SIZES.categorias)} alt="" loading="lazy" decoding="async" />}</span>
                     <span className={styles.tileNombre}>{c.name}</span>
                   </Link>
                 </li>

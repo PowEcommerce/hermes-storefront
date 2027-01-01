@@ -11,6 +11,7 @@ export function BannerButtonBlock({ block: b, priority }: BlockProps<'PageBlock:
           mobileImage={b.mobile_image}
           alt={texto(b.title) ?? b.name ?? ''}
           priority={priority}
+          span={b.span}
           className={styles.bannerImagen}
         />
       </BlockLink>

@@ -118,3 +118,25 @@ for (const n of [await import('../dist/navigation.js'), require('../dist/navigat
   for (const k of ['NavigationProgress', 'LinkClickGuard', 'onRouterTransitionStart']) assert.equal(typeof n[k], 'function');
 }
 console.log('navigation: OK');
+
+// El subpath /fotos es lógica pura (servidor y cliente) y anda en ESM y CJS.
+for (const f of [await import('../dist/fotos.js'), require('../dist/fotos.cjs')]) {
+  assert.equal(
+    f.fotoSrc('https://mimarca.powcdn.com/uploads/a.jpg', 'miniatura'),
+    'https://mimarca.powcdn.com/cdn-cgi/image/width=256,quality=78,format=auto/uploads/a.jpg',
+  );
+  assert.equal(f.fotoSrcSet('https://ejemplo.test/a.jpg', 'tarjeta'), undefined);
+  assert.equal(typeof f.respaldarFotos, 'function');
+}
+for (const f of ['../dist/fotos.js', '../dist/fotos.cjs']) {
+  const codigo = readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.doesNotMatch(codigo, /["'](react|node:crypto|next\/cache)["']/, `${f}: sin dependencias`);
+}
+console.log('fotos: OK');
+
+// El subpath /opennext (la caché del hosting) carga y arma la configuración en ESM y CJS.
+for (const m of [await import('../dist/opennext.js'), require('../dist/opennext.cjs')]) {
+  const c = m.hermesCache();
+  assert.ok(c && typeof c === 'object' && Object.keys(c).length > 0);
+}
+console.log('opennext: OK');

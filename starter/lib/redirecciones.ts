@@ -78,6 +78,13 @@ const MEDICION = /^(utm_|gad_|mc_|hsa_|pk_|mtm_)|^(gclid|gbraid|wbraid|dclid|gcl
 /** Los que suman solos VTEX (`skuId`) y Next (`_rsc`): no se consultan ni se pasan. */
 const DE_MAS = /^(skuid|idsku|_rsc)$/i;
 
+/** ¿Hay algo en la query que pueda cambiar la página (un filtro, el orden)? */
+export const cambiaLaPagina = (search: string): boolean =>
+  [...new URLSearchParams(search).keys()].some((k) => !MEDICION.test(k) && !DE_MAS.test(k));
+
+/** ¿La visita trae los parámetros de una campaña? */
+export const tieneMedicion = (search: string): boolean => [...new URLSearchParams(search).keys()].some((k) => MEDICION.test(k));
+
 /** La URL que se consulta: sin medición ni skuId, para que la caché sirva. */
 export function urlAConsultar(ruta: string, search: string): string {
   const q = new URLSearchParams(search);

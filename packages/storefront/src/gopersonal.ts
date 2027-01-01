@@ -106,12 +106,23 @@ export interface GoPersonalContext {
   [extra: string]: unknown;
 }
 
-/** Las rutas de tu tienda (default: las del starter). */
+/**
+ * Una ruta con slug: la función que arma el link (la misma de tus `routes`,
+ * `(slug) => \`/productos/${slug}\``) o su prefijo (`'/productos/'`). La
+ * función sirve para cualquier forma, también con algo después del slug
+ * (`/remera-lisa/p`).
+ */
+export type GoPersonalSlugRoute = string | ((slug: string) => string);
+
+/**
+ * Las rutas de tu tienda. Se le puede pasar entero el `ROUTES` con el que
+ * armás los links (`StorefrontRoutes`): lo que no conoce, lo ignora.
+ */
 export interface GoPersonalRoutes {
-  /** Prefijo de la PDP (default `/producto/`). */
-  product?: string;
-  /** Prefijo de las categorías (default `/categoria/`). */
-  category?: string;
+  /** La PDP (default `/productos/` y `/producto/`). */
+  product?: GoPersonalSlugRoute;
+  /** Las categorías (default `/categorias/` y `/categoria/`). */
+  category?: GoPersonalSlugRoute;
   /** Resultados de búsqueda (default `/buscar`). */
   search?: string;
   /** El carrito (default `/carrito`). */
@@ -120,37 +131,83 @@ export interface GoPersonalRoutes {
   checkout?: string;
 }
 
-const RUTAS: Required<GoPersonalRoutes> = {
-  product: '/producto/',
-  category: '/categoria/',
-  search: '/buscar',
-  cart: '/carrito',
-  checkout: '/checkout',
-};
+/** Las de los templates: las de hoy y las que tenían antes (en singular). */
+const PRODUCTO: GoPersonalSlugRoute[] = ['/productos/', '/producto/'];
+const CATEGORIA: GoPersonalSlugRoute[] = ['/categorias/', '/categoria/'];
 
 const esRuta = (path: string, ruta: string) =>
   path === ruta || path.startsWith(ruta.endsWith('/') ? ruta : `${ruta}/`);
+
+/** Lo que va antes y después del slug en la ruta (null si no se entiende). */
+function forma(ruta: GoPersonalSlugRoute): [antes: string, despues: string] | null {
+  const MARCA = 'slug-de-prueba';
+  if (typeof ruta === 'string')
+    // `/p` es `/p/<slug>` (no `/pages`); `/producto-`, tal cual.
+    return ruta.startsWith('/') ? [/[a-z0-9]$/i.test(ruta) ? `${ruta}/` : ruta, ''] : null;
+  try {
+    const partes = String(ruta(MARCA)).split(/[?#]/)[0]!.split(MARCA);
+    const [antes = '', despues = ''] = partes;
+    if (partes.length !== 2 || !antes.startsWith('/')) return null;
+    return [antes, despues.replace(/\/$/, '')];
+  } catch {
+    return null;
+  }
+}
+
+/** El slug de `path` en una ruta con esa forma: '' sin slug, null si es otra. */
+function slugEn(path: string, [antes, despues]: [string, string]): string | null {
+  if (!path.startsWith(antes)) return null;
+  const [crudo = '', ...resto] = path.slice(antes.length).split('/');
+  // En la raíz (`/<slug>`), `/pages/envios` no es un slug.
+  if (!despues) return antes === '/' && resto.some(Boolean) ? null : crudo;
+  // Con sufijo (`/remera/p`), el sufijo tiene que estar.
+  return crudo && esRuta(`/${resto.join('/')}`, despues) ? crudo : null;
+}
+
+function decodificar(slug: string): string {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug; // un `%` suelto en la URL
+  }
+}
 
 /**
  * La ruta → el contexto de Go Personal para `goPersonalPage`. Devuelve `null`
  * en la PDP y en el carrito: ésas mandan su propio contexto (con el producto,
  * o con las líneas) desde `trackGoPersonalProductView` / `trackGoPersonalCart`.
+ *
+ * Pasale las rutas de tu tienda: `goPersonalContextFor(pathname, ROUTES)`. Si
+ * por la dirección no se sabe qué página es (todo cuelga de la raíz), que lo
+ * diga la página: `goPersonalPage({ pageType: 'category', category: slug })`.
  */
 export function goPersonalContextFor(
   pathname: string,
   rutas: GoPersonalRoutes = {},
 ): GoPersonalContext | null {
-  const r = { ...RUTAS, ...rutas };
   const path = (pathname || '/').split(/[?#]/)[0] || '/';
   if (path === '/') return { pageType: 'home' };
-  if (path.startsWith(r.product)) return null;
-  if (esRuta(path, r.cart)) return null;
-  if (path.startsWith(r.category)) {
-    const slug = decodeURIComponent(path.slice(r.category.length).split('/')[0] ?? '');
-    return slug ? { pageType: 'category', category: slug } : { pageType: 'category' };
+  // Las fijas primero: con los productos o las categorías en la raíz
+  // (`/<slug>`), `/buscar` no es un producto.
+  if (esRuta(path, rutas.cart ?? '/carrito')) return null;
+  if (esRuta(path, rutas.search ?? '/buscar')) return { pageType: 'search' };
+  if (esRuta(path, rutas.checkout ?? '/checkout')) return { pageType: 'checkout' };
+
+  const conSlug = [
+    ...(rutas.product ? [rutas.product] : PRODUCTO).map((r) => ['product', forma(r)] as const),
+    ...(rutas.category ? [rutas.category] : CATEGORIA).map((r) => ['category', forma(r)] as const),
+  ]
+    .flatMap(([tipo, f]) => (f ? [{ tipo, f, largo: f[0].length + f[1].length }] : []))
+    // La más específica primero: `/c/<slug>` antes que `/<slug>`.
+    .sort((a, b) => b.largo - a.largo);
+  for (const { tipo, f } of conSlug) {
+    const slug = slugEn(path, f);
+    if (slug === null) continue;
+    if (tipo === 'product') return null;
+    return slug
+      ? { pageType: 'category', category: decodificar(slug) }
+      : { pageType: 'category' };
   }
-  if (esRuta(path, r.search)) return { pageType: 'search' };
-  if (esRuta(path, r.checkout)) return { pageType: 'checkout' };
   return { pageType: 'unknown' };
 }
 
@@ -229,15 +286,27 @@ export interface LoadGoPersonalOptions {
 }
 
 type Llamada = (sdk: GoPersonalSdk) => void;
+/** `pagina`: pide el contenido de esa página (de ésas vale sólo la última). */
+type EnCola = { fn: Llamada; pagina?: { direccion: string | null } };
 
 /** Tope de la cola mientras carga el SDK (lo viejo se descarta). */
 const TOPE_COLA = 50;
+/**
+ * Lo que espera un `unknown` antes de salir, por si la página dice cuál es
+ * (los efectos de una página que llega por streaming corren después que los
+ * del layout).
+ */
+const ESPERA_UNKNOWN_MS = 300;
 
 const estado: {
   fase: 'idle' | 'loading' | 'ready' | 'failed';
   clientId: string | null;
-  cola: Llamada[];
-} = { fase: 'idle', clientId: null, cola: [] };
+  cola: EnCola[];
+  /** La dirección de la última página que dijo cuál es. */
+  conocida: string | null;
+  /** El `unknown` que está esperando. */
+  espera: ReturnType<typeof setTimeout> | null;
+} = { fase: 'idle', clientId: null, cola: [], conocida: null, espera: null };
 
 const ventana = (): (VentanaGp & typeof globalThis) | null =>
   typeof window !== 'undefined' && typeof document !== 'undefined'
@@ -256,13 +325,16 @@ function correr(fn: Llamada, sdk: GoPersonalSdk) {
 }
 
 /** Corre `fn` con el SDK ya cargado, o la encola hasta que cargue. */
-function conSdk(fn: Llamada): void {
+function conSdk(fn: Llamada, pagina?: EnCola['pagina']): void {
   try {
     const w = ventana();
     if (!w) return;
     if (estado.fase === 'ready' && w.gsSDK) return correr(fn, w.gsSDK);
     if (estado.fase === 'failed') return;
-    estado.cola.push(fn);
+    // El contenido de una página que ya se dejó no se pide: al salir todo
+    // junto, si la vieja contesta última, borra lo de la actual.
+    if (pagina) estado.cola = estado.cola.filter((x) => !x.pagina);
+    estado.cola.push({ fn, pagina });
     if (estado.cola.length > TOPE_COLA) estado.cola.splice(0, estado.cola.length - TOPE_COLA);
   } catch {
     // nunca tira
@@ -271,7 +343,44 @@ function conSdk(fn: Llamada): void {
 
 function vaciarCola(sdk: GoPersonalSdk) {
   const pendientes = estado.cola.splice(0);
-  for (const fn of pendientes) correr(fn, sdk);
+  for (const { fn } of pendientes) correr(fn, sdk);
+}
+
+/** Suelta lo pendiente de la página que se dejó: el `unknown` en espera y lo encolado. */
+function soltarPaginaAnterior(direccion: string | null): void {
+  if (estado.espera !== null) clearTimeout(estado.espera);
+  estado.espera = null;
+  estado.cola = estado.cola.filter((x) => !x.pagina || x.pagina.direccion === direccion);
+}
+
+/**
+ * Pide el contenido de una página: UNA vez por vista. Cada pedido borra lo que
+ * mostró el anterior, así que `unknown` (lo que se deduce de una dirección que
+ * no se reconoce) nunca le gana a la página que dice cuál es.
+ */
+function pedirContenido(pageType: string, contexto: Record<string, unknown>): void {
+  try {
+    const w = ventana();
+    if (!w) return;
+    const direccion = w.location?.pathname ?? null;
+    soltarPaginaAnterior(direccion);
+    const pedir = () =>
+      conSdk((sdk) => sdk.getContentByContext(pageType, { ...contexto, singlePage: true }), {
+        direccion,
+      });
+    if (pageType !== 'unknown') {
+      estado.conocida = direccion;
+      return pedir();
+    }
+    if (direccion !== null && estado.conocida === direccion) return;
+    estado.conocida = null;
+    estado.espera = setTimeout(() => {
+      estado.espera = null;
+      pedir();
+    }, ESPERA_UNKNOWN_MS);
+  } catch {
+    // nunca tira
+  }
 }
 
 /**
@@ -338,13 +447,22 @@ export function loadGoPersonal(
 
 /**
  * El contenido personalizado de una página (`getContentByContext`). Para la
- * home, categorías, búsqueda y checkout; usá `goPersonalContextFor(pathname)`.
- * Con `null` no hace nada.
+ * home, categorías, búsqueda y checkout; usá
+ * `goPersonalContextFor(pathname, ROUTES)`. Con `null` no pide nada: sólo
+ * suelta lo que quedaba pendiente de la página anterior.
+ *
+ * `unknown` espera un momento y no sale si la página dice cuál es (ficha,
+ * carrito, u otro `goPersonalPage`): cada pedido borra el contenido anterior.
  */
 export function goPersonalPage(ctx: GoPersonalContext | null): void {
-  if (!ctx?.pageType) return;
+  if (!ctx?.pageType) {
+    // La ficha o el carrito: lo piden ellos, quizás un rato después.
+    const w = ventana();
+    if (w) soltarPaginaAnterior(w.location?.pathname ?? null);
+    return;
+  }
   const { pageType, ...resto } = ctx;
-  conSdk((sdk) => sdk.getContentByContext(String(pageType), { ...resto, singlePage: true }));
+  pedirContenido(String(pageType), resto);
 }
 
 /**
@@ -354,10 +472,8 @@ export function goPersonalPage(ctx: GoPersonalContext | null): void {
 export function trackGoPersonalProductView(productId: number | string): void {
   if (productId == null || productId === '') return;
   const item = String(productId);
-  conSdk((sdk) => {
-    sdk.getContentByContext('product_detail', { product_id: item, singlePage: true });
-    sdk.addInteraction({ event: 'view', item });
-  });
+  pedirContenido('product_detail', { product_id: item });
+  conSdk((sdk) => sdk.addInteraction({ event: 'view', item }));
 }
 
 /** Agregado al carrito: `cart` con la cantidad agregada y el precio unitario (pesos). */
@@ -415,19 +531,19 @@ export function trackGoPersonalQuantityChange(e: {
  * contenido de la página `cart` con sus líneas y el estado del carrito
  * (`updateState`), o `clean-cart` si quedó vacío. Pasale
  * `goPersonalCartLines(cart.items)`. `page: false` sólo actualiza el estado
- * (sin pedir el contenido de la página).
+ * (sin pedir el contenido de la página): es lo que va cuando cambia una línea
+ * con el carrito ya abierto.
  */
 export function trackGoPersonalCart(
   lineas: ReadonlyArray<GoPersonalCartLine>,
   opciones: { page?: boolean } = {},
 ): void {
   const ls = (lineas ?? []).filter((l) => l && l.productId != null && l.quantity > 0);
+  if (opciones.page !== false)
+    pedirContenido('cart', {
+      cart_items: ls.map((l) => ({ product_id: String(l.productId), quantity: l.quantity })),
+    });
   conSdk((sdk) => {
-    if (opciones.page !== false)
-      sdk.getContentByContext('cart', {
-        cart_items: ls.map((l) => ({ product_id: String(l.productId), quantity: l.quantity })),
-        singlePage: true,
-      });
     if (!ls.length) {
       sdk.addInteraction({ event: 'clean-cart' });
       return;
@@ -572,6 +688,9 @@ export function __resetGoPersonalForTests(): void {
   estado.fase = 'idle';
   estado.clientId = null;
   estado.cola.length = 0;
+  estado.conocida = null;
+  if (estado.espera !== null) clearTimeout(estado.espera);
+  estado.espera = null;
 }
 
 // ---------------------------------------------------------------------------

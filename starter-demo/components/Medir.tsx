@@ -8,6 +8,7 @@ import {
   gtmSelectItemFrom,
   trackGtm,
   trackGtmSearch,
+  watchGtmSizeGuide,
   type GtmEvent,
   type GtmSearchEvent,
 } from '@hermesecommerce/storefront/gtm';
@@ -24,7 +25,12 @@ function vistaDe(e: GtmEvent): string {
   return e.event === 'view_item_list' ? `${location.pathname}${location.search}|${ids}` : ids;
 }
 
-/** Al mostrar una ficha (`view_item`), un listado (`view_item_list`) o el carrito (`view_cart`). */
+/**
+ * Al mostrar una ficha (`view_item`), un listado (`view_item_list`) o el carrito
+ * (`view_cart`). En la ficha, además, `click_tabla_talle` cada vez que se abre la
+ * guía de talles: reconoce la solapa por su título, y un botón propio con
+ * `data-guia-de-talles`.
+ */
 export function MedirVista({ evento }: { evento: GtmEvent | null }) {
   const medida = useRef('');
   useEffect(() => {
@@ -34,6 +40,7 @@ export function MedirVista({ evento }: { evento: GtmEvent | null }) {
     medida.current = vista;
     trackGtm(evento);
   }, [evento]);
+  useEffect(() => watchGtmSizeGuide(evento), [evento]);
   return null;
 }
 

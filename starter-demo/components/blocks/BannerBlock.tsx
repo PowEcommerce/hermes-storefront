@@ -14,6 +14,7 @@ export function BannerBlock({ block: b, priority }: BlockProps<'PageBlock::Banne
           alt={titulo ?? b.name ?? ''}
           priority={priority}
           altoFijo={mitad}
+          span={b.span}
           className={styles.bannerImagen}
         />
       </BlockLink>

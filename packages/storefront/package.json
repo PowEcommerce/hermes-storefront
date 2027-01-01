@@ -1,6 +1,6 @@
 {
   "name": "@hermesecommerce/storefront",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "SDK TypeScript de la Storefront API v2 de Pow/Hermes para storefronts headless.",
   "license": "MIT",
   "repository": {
@@ -86,6 +86,26 @@
       "require": {
         "types": "./dist/navigation.d.cts",
         "default": "./dist/navigation.cjs"
+      }
+    },
+    "./opennext": {
+      "import": {
+        "types": "./dist/opennext.d.ts",
+        "default": "./dist/opennext.js"
+      },
+      "require": {
+        "types": "./dist/opennext.d.cts",
+        "default": "./dist/opennext.cjs"
+      }
+    },
+    "./fotos": {
+      "import": {
+        "types": "./dist/fotos.d.ts",
+        "default": "./dist/fotos.js"
+      },
+      "require": {
+        "types": "./dist/fotos.d.cts",
+        "default": "./dist/fotos.cjs"
       }
     },
     "./package.json": "./package.json"

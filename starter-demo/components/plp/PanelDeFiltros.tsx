@@ -1,6 +1,5 @@
 'use client';
 
-import { usePathname, useSearchParams } from 'next/navigation';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SlidersHorizontal, X } from 'lucide-react';
@@ -14,17 +13,17 @@ import styles from './Plp.module.css';
  * panel va en un portal al <body>: la barra es sticky (otro contexto de
  * apilamiento) y el panel tiene que quedar encima del header.
  */
-export function PanelDeFiltros({ activos, children }: { activos: number; children: ReactNode }) {
+export function PanelDeFiltros({ activos, url, children }: { activos: number; url: string; children: ReactNode }) {
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
   useBloquearScroll(abierto);
   useCerrarConEscape(abierto, cerrar);
 
-  // Al cambiar la URL (se aplicaron filtros), se cierra.
-  const clave = `${usePathname()}?${useSearchParams().toString()}`;
-  const [ultima, setUltima] = useState(clave);
-  if (ultima !== clave) {
-    setUltima(clave);
+  // Al cambiar la URL (se aplicaron filtros), se cierra. Viene del servidor: con
+  // `useSearchParams` el botón faltaría en el HTML de la página guardada.
+  const [ultima, setUltima] = useState(url);
+  if (ultima !== url) {
+    setUltima(url);
     setAbierto(false);
   }
 
