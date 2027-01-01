@@ -7,6 +7,7 @@ import {
   CARPETA_EN_EL_REPO,
   CreateError,
   TEMPLATES,
+  VERSION,
   VERSIONES_PUBLICADAS,
   type Ctx,
   ajustarPackageJson,
@@ -85,6 +86,11 @@ async function loguearCli(dir: string) {
     JSON.stringify({ sessions: { 'https://api.pow.la': { token: 'hct_x', expires_at: new Date(Date.now() + 86400e3).toISOString() } } }),
   );
 }
+
+it('la versión que muestra --help es la del package.json', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  expect(VERSION).toBe(pkg.version);
+});
 
 describe('create-store', () => {
   it('copia el template sin secretos ni builds, pone el nombre y la versión publicada del SDK', async () => {
