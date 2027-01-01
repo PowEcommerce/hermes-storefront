@@ -8,6 +8,7 @@ import { getNavigationProgress } from '@/lib/navigation-progress';
 import { GoPersonal } from '@/components/GoPersonal';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
 import { MarcaDeFalla } from '@/components/MarcaDeFalla';
+import { RespaldoDeFotos } from '@/components/RespaldoDeFotos';
 import { Header } from '@/components/header/Header';
 import { Footer } from '@/components/Footer';
 import { ScrollTop } from '@/components/ScrollTop';
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             mover apenas el mouse no pierda el click. */}
         <NavigationProgress {...barra} />
         <LinkClickGuard />
+        <RespaldoDeFotos />
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[2000] focus:bg-bg focus:p-3">
           Saltar al contenido
         </a>

@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { trackSearchClick } from '@hermesecommerce/storefront/search';
 import { hrefDeBusqueda, partesResaltadas, type PanelVacio } from '@/lib/buscador';
+import { SIZES } from '@/lib/fotos';
 import { ROUTES } from '@/lib/links';
 import { useMedirPanel, useSugerencias } from '@/lib/buscador-cliente';
 
@@ -171,7 +173,7 @@ export function BuscadorInteligente({ panel }: { panel: PanelVacio }) {
                         }}
                       >
                         <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-brand bg-muted">
-                          {p.image && <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                          {p.image && <img {...fotoProps(p.image, 'miniatura', SIZES.buscador)} alt="" loading="lazy" className="h-full w-full object-cover" />}
                         </span>
                         <span className="min-w-0">
                           <span className="line-clamp-2 block">{p.title}</span>

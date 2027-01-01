@@ -7,7 +7,7 @@ export default defineConfig([
   ...nextTs,
   {
     rules: {
-      // Las fotos vienen del CDN de la marca y se muestran con <img> (ver next.config.ts).
+      // Las fotos las achica el CDN de Hermes y se muestran con <img> (ver next.config.ts).
       '@next/next/no-img-element': 'off',
     },
   },

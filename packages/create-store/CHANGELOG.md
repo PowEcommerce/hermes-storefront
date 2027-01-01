@@ -16,6 +16,17 @@
 - **Productos para regalar** en el carrito: con la app prendida, ofrece los que
   cargó la marca (`lib/para-regalar.ts`). El ítem gratis de una promoción se ve con
   la cantidad fija, sin −/+ ni «Quitar».
+- **Las fotos salen achicadas del CDN de Hermes**, en los tamaños fijos de la
+  plataforma, en lugar de los archivos originales: se dice para qué es cada una
+  (`miniatura`, `tarjeta`, `ficha` o `banner`) y no se inventan anchos. Lo que mide
+  cada caja está en `lib/fotos.ts`; si el CDN no puede achicar una, se muestra la
+  original (`components/RespaldoDeFotos.tsx`), y `test/fotos.test.ts` no deja escribir
+  un tamaño a mano ni usar `next/image`. Para sumarlo a una tienda ya creada:
+  `@hermesecommerce/storefront` 0.8, esos tres archivos y `fotoProps` en cada `<img>`.
+- Las tiendas nuevas traen **`AGENTS.md`**, la guía para programar con un agente.
+- **Go Personal: un pedido de contenido por vista**, también al buscar otra cosa
+  desde los resultados; el carrito pide el suyo al abrirse y después sólo
+  actualiza el estado (`components/GoPersonal.tsx`).
 - **La guía de talles se mide sola**: con un contenedor de Google Tag Manager, abrir
   la solapa «Guía de talles» de la ficha manda `click_tabla_talle` con ese producto.
   Para sumarlo a una tienda ya creada: `@hermesecommerce/storefront` 0.8 y la línea
@@ -65,9 +76,6 @@ Las tiendas nuevas (demo y skeleton) nacen con:
 - El bloque **«Shop the Look»**.
 - La descripción del producto se dibuja como HTML, sanitizada, y Go Personal
   reconoce las rutas de la tienda.
-- **Go Personal: un pedido de contenido por vista**, también al buscar otra cosa
-  desde los resultados; el carrito pide el suyo al abrirse y después sólo
-  actualiza el estado (`components/GoPersonal.tsx`).
 - Skeleton: las páginas del backoffice, en `/info/<path>`.
 
 Una tienda ya creada queda igual hasta que copies esos archivos. Si venís de

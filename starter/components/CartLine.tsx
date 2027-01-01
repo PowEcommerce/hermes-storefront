@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import type { CartLine as Linea } from '@hermesecommerce/storefront';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { cambiarCantidad } from '@/app/carrito/actions';
+import { SIZES } from '@/lib/fotos';
 import { medirCambioDeLinea } from '@/lib/medir-carrito';
 import { textoDelTope, type LineaParaRegalar } from '@/lib/para-regalar';
 import { formatearCentavos, preciosDeLinea } from '@/lib/precios';
@@ -29,7 +31,7 @@ export function CartLine({ line }: { line: Linea & LineaParaRegalar }) {
   return (
     <li className={`flex gap-4 py-4 ${pending ? 'opacity-50' : ''}`}>
       {line.image ? (
-        <img src={line.image} alt={line.title ?? ''} className="h-28 w-20 rounded-brand bg-muted object-cover" />
+        <img {...fotoProps(line.image, 'miniatura', SIZES.carrito)} alt={line.title ?? ''} className="h-28 w-20 rounded-brand bg-muted object-cover" />
       ) : (
         <div className="h-28 w-20 rounded-brand bg-muted" />
       )}

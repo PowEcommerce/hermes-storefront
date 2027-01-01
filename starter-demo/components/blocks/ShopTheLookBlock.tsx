@@ -1,5 +1,6 @@
 import { matchSkuRecords, type SkuProduct } from '@hermesecommerce/storefront';
 import { cardFromSku } from '@/lib/catalog';
+import { SIZES } from '@/lib/fotos';
 import { ROUTES } from '@/lib/links';
 import { estaAgotado, leerShopTheLook } from '@/lib/shop-the-look';
 import { Looks } from './shop-the-look/alPedido';
@@ -36,7 +37,7 @@ export function ShopTheLookBlock({ block, priority, products }: BlockProps & { p
   const colores = block as { text_color?: unknown; text_colorsub?: unknown };
   const looks = datos.looks.map(
     (look, i): LookParaDibujar => ({
-      foto: <BlockImage image={look.foto} mobileImage={look.fotoCelular} alt={look.alt} priority={priority && i === 0} altoFijo className="block h-full w-full object-cover" />,
+      foto: <BlockImage image={look.foto} mobileImage={look.fotoCelular} alt={look.alt} priority={priority && i === 0} altoFijo sizes={SIZES.look} className="block h-full w-full object-cover" />,
       puntos: look.puntos.flatMap(({ sku, x, y }) => {
         const prenda = prendaDe(products, sku);
         return prenda ? [{ x, y, prenda }] : [];

@@ -5,7 +5,7 @@ export function BannerButtonBlock({ block: b, priority }: BlockProps<'PageBlock:
   return (
     <div className="relative overflow-hidden rounded-brand">
       <BlockLink href={b.href} className="block" label={texto(b.title) ?? undefined}>
-        <BlockImage image={b.image} mobileImage={b.mobile_image} alt={texto(b.title) ?? b.name ?? ''} priority={priority} />
+        <BlockImage image={b.image} mobileImage={b.mobile_image} alt={texto(b.title) ?? b.name ?? ''} priority={priority} span={b.span} />
       </BlockLink>
       <Overlay data={b} position={b.content_text_position} />
     </div>

@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
 import { useCerrarConEscape } from '@/lib/hooks';
 import type { CategoriaDelMenu } from './HeaderBar';
 import { ROUTES } from '@/lib/links';
@@ -37,7 +39,7 @@ export function MegaMenu({
               <Link href={ROUTES.category(c.slug)} className={styles.tileLink} tabIndex={tab} onClick={onClose}>
                 <span className={styles.foto}>
                   {/* El panel vive en el DOM de todas las páginas: lazy para no competir con la foto principal. */}
-                  {c.image && <img src={c.image} alt="" loading="lazy" decoding="async" />}
+                  {c.image && <img {...fotoProps(c.image, 'tarjeta', SIZES.menu)} alt="" loading="lazy" decoding="async" />}
                 </span>
                 <span className={styles.nombre}>{c.name}</span>
               </Link>

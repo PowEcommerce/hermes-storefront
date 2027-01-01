@@ -1,5 +1,6 @@
 import { matchSkuRecords, parseSkuCsv, type SkuProduct } from '@hermesecommerce/storefront';
 import { cardsFor, type ProductCardData } from '@/lib/catalog';
+import { SIZES } from '@/lib/fotos';
 import { ProductCard } from '@/components/ProductCard';
 import { SkuTabs } from './SkuTabs';
 import { BlockImage, BlockLink, texto, type BlockProps } from './shared';
@@ -21,7 +22,7 @@ function Fila({ cards, angosto }: { cards: ProductCardData[]; angosto: boolean }
           key={p.key}
           className={`shrink-0 snap-start ${angosto ? 'w-[46%] @xl:w-[30%]' : 'w-[46%] @xl:w-[30%] @4xl:w-[23%]'}`}
         >
-          <ProductCard product={p} />
+          <ProductCard product={p} sizes={SIZES.carrusel} />
         </li>
       ))}
     </ul>
@@ -78,6 +79,8 @@ export function SkuCarouselBlock({
               mobileImage={b.mobile_image}
               alt={titulo ?? b.name ?? ''}
               priority={priority}
+              span={b.span}
+              parte={1 / 3}
               className="block h-full w-full object-cover"
             />
           </BlockLink>

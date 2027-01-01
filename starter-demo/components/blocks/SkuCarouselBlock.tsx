@@ -1,5 +1,6 @@
 import { matchSkuRecords, parseSkuCsv, type SkuProduct } from '@hermesecommerce/storefront';
 import { cardsFor, type ProductCardData } from '@/lib/catalog';
+import { SIZES } from '@/lib/fotos';
 import { ProductCard } from '@/components/ProductCard';
 import { FilaDeProductos } from './FilaDeProductos';
 import { SkuTabs } from './SkuTabs';
@@ -15,10 +16,10 @@ export function skuCarouselHasProducts(
   return [b.sku_carousel, ...(b.tabs ?? []).map((t) => t.sku_list)].some((csv) => matchSkuRecords(products, parseSkuCsv(csv)).length > 0);
 }
 
-function Tarjetas({ cards }: { cards: ProductCardData[] }) {
+function Tarjetas({ cards, columna }: { cards: ProductCardData[]; columna: boolean }) {
   return cards.map((p) => (
     <li key={p.key} className={styles.filaItem}>
-      <ProductCard product={p} variante="chica" />
+      <ProductCard product={p} variante="chica" sizes={columna ? SIZES.carruselDeAUna : SIZES.carrusel} />
     </li>
   ));
 }
@@ -60,13 +61,13 @@ export function SkuCarouselBlock({
     <SkuTabs titulo={titulo} labels={tabs.map((t) => t.label)}>
       {tabs.map((t) => (
         <FilaDeProductos key={t.id} extra={verTodo} columna={columna}>
-          <Tarjetas cards={t.cards} />
+          <Tarjetas cards={t.cards} columna={columna} />
         </FilaDeProductos>
       ))}
     </SkuTabs>
   ) : (
     <FilaDeProductos titulo={titulo} extra={verTodo} columna={columna}>
-      <Tarjetas cards={principal} />
+      <Tarjetas cards={principal} columna={columna} />
     </FilaDeProductos>
   );
 
@@ -75,7 +76,7 @@ export function SkuCarouselBlock({
       {lateral ? (
         <div className={styles.conLateral}>
           <BlockLink href={b.href} className={styles.lateral}>
-            <BlockImage image={b.image} mobileImage={b.mobile_image} alt={tituloTexto ?? b.name ?? ''} priority={priority} className={styles.lateralImagen} />
+            <BlockImage image={b.image} mobileImage={b.mobile_image} alt={tituloTexto ?? b.name ?? ''} priority={priority} span={b.span} parte={0.4} desde={992} className={styles.lateralImagen} />
           </BlockLink>
           <div className={styles.conLateralFila}>{contenido}</div>
         </div>

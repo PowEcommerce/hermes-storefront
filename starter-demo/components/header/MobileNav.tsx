@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { User, X } from 'lucide-react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
 import { useBloquearScroll, useCerrarConEscape } from '@/lib/hooks';
 import type { CategoriaDelMenu, MarcaDelHeader } from './HeaderBar';
 import { ROUTES } from '@/lib/links';
@@ -44,7 +46,7 @@ export function MobileNav({
             <Link href={ROUTES.category(c.slug)} className={styles.tile} onClick={onClose} tabIndex={tab}>
               {c.image && (
                 <span className={styles.foto}>
-                  <img src={c.image} alt="" loading="lazy" decoding="async" />
+                  <img {...fotoProps(c.image, 'tarjeta', SIZES.menuCelular)} alt="" loading="lazy" decoding="async" />
                 </span>
               )}
               <span className={styles.nombre}>{c.name}</span>

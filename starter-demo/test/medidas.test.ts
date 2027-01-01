@@ -51,7 +51,7 @@ describe('la foto de un bloque reserva su lugar', () => {
     for (const falla of [async () => Promise.reject(new Error('caído')), async () => new Response('no es json'), async () => Response.json({})]) {
       pedir.mockImplementation(falla);
       const otra = COMPU.replace('compu', `compu-${Math.random()}`);
-      expect(etiqueta(await dibujar({ image: otra }), 'img')).toContain(otra);
+      expect(etiqueta(await dibujar({ image: otra }), 'img')).toContain(new URL(otra).pathname);
     }
     pedir.mockClear();
     expect(await dibujar({ image: 'https://otro-sitio.com/a.jpg', mobileImage: null })).toContain('otro-sitio.com/a.jpg');

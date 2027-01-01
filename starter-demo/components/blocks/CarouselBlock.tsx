@@ -28,6 +28,8 @@ export function CarouselBlock({ block: b, priority }: BlockProps<'PageBlock::Car
               mobileImage={s.mobile_image}
               alt={texto(s.title) ?? `${b.name ?? 'Banner'} ${i + 1}`}
               priority={priority && i === 0}
+              span={b.span}
+              recortada
               altoFijo
               className={styles.slideImagen}
             />
