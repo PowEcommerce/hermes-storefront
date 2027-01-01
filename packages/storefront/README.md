@@ -410,8 +410,9 @@ import { reglasDeFotos } from '@hermesecommerce/storefront/eslint';
 export default defineConfig([...nextVitals, ...nextTs, reglasDeFotos]);
 ```
 
-- Las escritas en el código (`src="/logo.svg"`) y las importadas no se tocan. La que sale
-  de una variable va con `fotoProps` aunque sea de otro sitio: vuelve como está.
+- Las escritas en el código (`src="/logo.svg"`), las importadas y las de una lista o un
+  mapa del mismo archivo (`ICONOS[tipo]`) no se tocan. La que sale de otra variable va con
+  `fotoProps` aunque sea de otro sitio: vuelve como está.
 - Si envolvés `fotoProps` en una función tuya, sumala:
   `{ ...reglasDeFotos, rules: { 'hermes/foto-achicada': ['error', { funciones: ['miFoto'] }] } }`.
 - Sin TypeScript, un uso que no existe cae en el más parecido: nunca en un ancho nuevo.
