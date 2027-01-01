@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { resolveHref, type BlockSpan } from '@hermesecommerce/storefront';
-import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
+import { fotoProps, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
 import {
   haciaDondeCrece,
   primeraFoto,
@@ -260,7 +260,7 @@ function FotoOVideo({
           <LazyVideo
             src={video}
             mobileSrc={medio.videoCelular}
-            poster={conFoto ? null : fotoSrc(foto, 'banner')}
+            poster={conFoto ? null : foto}
             eager={prioridad && !conFoto}
             fondo={fondo}
             etiqueta={conFoto ? undefined : alt || undefined}

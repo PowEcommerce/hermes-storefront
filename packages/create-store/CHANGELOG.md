@@ -1,5 +1,15 @@
 # Changelog de @hermesecommerce/create-store
 
+## 0.11.0
+
+- **Una foto sin achicar no pasa el lint**: `<img src={p.image}>` es un error que
+  dice qué usar. Para sumarlo a una tienda ya creada: `@hermesecommerce/storefront`
+  0.9 y `reglasDeFotos` en `eslint.config.mjs`.
+- El logo de la marca y las fotos pegadas en un texto del backoffice también salen
+  achicados del CDN (`lib/sanitize.ts`).
+- La segunda foto de la tarjeta, la del hover, ya no se baja en celular; en compu
+  espera a que bajen las que se ven (`components/SegundaFoto.tsx`).
+
 ## 0.10.0
 
 - Las tiendas nuevas nacen con **caché en el hosting**: las páginas estáticas se

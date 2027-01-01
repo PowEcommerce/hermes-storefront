@@ -33,7 +33,7 @@ export function MobileNav({
     <div className={`${styles.pantalla} ${abierto ? styles.abierta : ''}`} aria-hidden={!abierto} role="dialog" aria-label="Menú">
       <div className={styles.cabecera}>
         <Link href="/" onClick={onClose} className={styles.logo} tabIndex={tab}>
-          {marca.logo ? <img src={marca.logo} alt={marca.name} className={styles.logoImagen} /> : marca.name}
+          {marca.logo ? <img {...fotoProps(marca.logo, 'miniatura', SIZES.logo)} alt={marca.name} className={styles.logoImagen} /> : marca.name}
         </Link>
         <button type="button" className={styles.cerrar} onClick={onClose} aria-label="Cerrar menú" tabIndex={tab}>
           <X size={22} strokeWidth={1.5} />

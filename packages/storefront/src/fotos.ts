@@ -181,3 +181,53 @@ export function respaldarFotos(doc: Document = document): () => void {
   for (const img of Array.from(doc.images)) if (img.complete && img.naturalWidth === 0 && img.currentSrc) volverAlOriginal(img);
   return () => doc.removeEventListener('error', alFallar, true);
 }
+
+/** Las que esperan a que terminen de bajar las fotos que se ven. */
+const enEspera = new Map<HTMLImageElement, { primera: HTMLImageElement | null; pedir: () => void }>();
+
+const seVe = (img: HTMLImageElement): boolean => {
+  const r = img.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+};
+
+function revisarEspera(): void {
+  if (document.readyState !== 'complete') return;
+  for (const img of Array.from(document.images)) if (!img.complete && !enEspera.has(img) && seVe(img)) return;
+  for (const { primera, pedir } of Array.from(enEspera.values())) if (!primera || primera.complete) pedir();
+}
+
+function escuchar(si: boolean): void {
+  const cambiar = si ? 'addEventListener' : 'removeEventListener';
+  // El `load` y el `error` de una foto no suben por el árbol: hay que escucharlos al bajar.
+  document[cambiar]('load', revisarEspera, true);
+  document[cambiar]('error', revisarEspera, true);
+  window[cambiar]('load', revisarEspera);
+}
+
+/**
+ * La segunda foto de una tarjeta, la que aparece al pasar el mouse: llama a
+ * `pedir` cuando ya bajaron las que se ven y la primera de su tarjeta, o apenas
+ * se pasa el mouse. En una pantalla táctil, nunca: ahí no se ve. `img` es el
+ * `<img>` de la segunda foto, todavía sin `src`. Devuelve la función que deja de esperar.
+ *
+ *   useEffect(() => esperarSegundaFoto(ref.current!, () => setPedir(true)), []);
+ */
+export function esperarSegundaFoto(img: HTMLImageElement, pedir: () => void): () => void {
+  if (!window.matchMedia('(hover: hover)').matches) return () => {};
+  const tarjeta = img.closest('article') ?? img.closest('a') ?? img.parentElement;
+  const primera = tarjeta?.querySelector('img') ?? null;
+  const soltar = () => {
+    tarjeta?.removeEventListener('pointerenter', yaMismo);
+    if (enEspera.delete(img) && !enEspera.size) escuchar(false);
+  };
+  const yaMismo = () => {
+    soltar();
+    pedir();
+  };
+  tarjeta?.addEventListener('pointerenter', yaMismo);
+  if (!enEspera.size) escuchar(true);
+  enEspera.set(img, { primera: primera === img ? null : primera, pedir: yaMismo });
+  // Con las fotos ya en la caché no hay ningún aviso más.
+  queueMicrotask(revisarEspera);
+  return soltar;
+}

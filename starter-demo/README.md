@@ -202,15 +202,20 @@ import { SIZES } from '@/lib/fotos';
   una grilla, cambiá su línea.
 - Para un `<source>`, `fotoSrcSet(url, uso)`; donde entra una sola dirección (el
   `poster` de un video, un fondo de CSS), `fotoSrc(url, uso)`.
-- No escribas `/cdn-cgi/image/…` a mano ni uses `next/image`: `test/fotos.test.ts`
-  falla si aparece cualquiera de los dos.
+- **Una foto suelta no pasa.** `<img src={p.image}>`, un `/cdn-cgi/image/…` a mano o
+  `next/image` son un error de `npm run lint` (y de `npm test`), que dice qué usar: la regla
+  `hermes/foto-achicada`, de `@hermesecommerce/storefront/eslint`. Se actualiza con el SDK.
+  Si envolvés `fotoProps` en una función tuya, sumala en `eslint.config.mjs`:
+  `{ ...reglasDeFotos, rules: { 'hermes/foto-achicada': ['error', { funciones: ['miFoto'] }] } }`.
+- La segunda foto de la tarjeta ([`SegundaFoto`](./components/SegundaFoto.tsx)) se pide
+  cuando ya bajaron las que se ven, o al pasar el mouse. En celular no se pide.
 - Un SVG, un GIF o una foto de otro sitio salen como están. Si el CDN no puede
   achicar una, se muestra la original
   ([`RespaldoDeFotos`](./components/RespaldoDeFotos.tsx), en el layout). El `poster`
   de un video no tiene respaldo —el navegador no avisa si falla—: se ve el fondo
   hasta que el video arranca.
-- Van con el archivo original el logo y las fotos pegadas en un texto del
-  backoffice.
+- Las fotos pegadas en un texto del backoffice las achica `lib/sanitize.ts`, sin
+  cambiarles el tamaño con el que se ven.
 
 ### SEO
 

@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import type { Brand } from '@/lib/brand';
+import { SIZES } from '@/lib/fotos';
 import { hermes } from '@/lib/hermes';
 import { ROUTES } from '@/lib/links';
 import { panelVacio, type PanelVacio } from '@/lib/buscador';
@@ -33,7 +35,7 @@ export async function Header({ brand }: { brand: Brand }) {
     <header className="border-b border-border">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4">
         <Link href="/" className="text-xl font-semibold tracking-tight">
-          {brand.logo ? <img src={brand.logo} alt={brand.name} className="h-8 w-auto" /> : brand.name}
+          {brand.logo ? <img {...fotoProps(brand.logo, 'miniatura', SIZES.logo)} alt={brand.name} className="h-8 w-auto" /> : brand.name}
         </Link>
         <nav aria-label="Categorías" className="order-3 flex w-full gap-5 overflow-x-auto text-sm md:order-none md:w-auto">
           {cats.filter((c) => c.slug).map((c) => (

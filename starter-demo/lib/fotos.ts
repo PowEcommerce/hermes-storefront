@@ -25,6 +25,9 @@ export const SIZES = {
   fichaUna: '(min-width: 1048px) 640px, (min-width: 768px) calc(100vw - 408px), 98vw',
   /** Las categorías de la home de ejemplo (app/home.module.css). */
   categorias: '(min-width: 768px) calc(33.33vw - 42px), calc(50vw - 20px)',
+  /** El logo: 180 de ancho como mucho en el header (Header.module.css), y a todo el ancho en el pie. */
+  logo: '(min-width: 768px) 180px, 140px',
+  logoDelPie: '98vw',
   /** Las categorías del menú, en compu y en celular. */
   menu: '300px',
   menuCelular: 'calc(100vw - 32px)',

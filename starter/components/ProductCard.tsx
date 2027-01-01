@@ -3,6 +3,7 @@ import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import type { ProductCardData } from '@/lib/catalog';
 import { SIZES } from '@/lib/fotos';
 import { ROUTES } from '@/lib/links';
+import { SegundaFoto } from './SegundaFoto';
 
 export function ProductGrid({ products, sizes }: { products: ProductCardData[]; sizes?: string }) {
   if (!products.length) return <p className="py-10 text-center text-muted-fg">No hay productos para mostrar.</p>;
@@ -32,10 +33,9 @@ export function ProductCard({
           <img {...fotoProps(p.image, 'tarjeta', sizes)} alt={p.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         )}
         {p.imageHover && (
-          <img
-            {...fotoProps(p.imageHover, 'tarjeta', sizes)}
-            alt=""
-            loading="lazy"
+          <SegundaFoto
+            src={p.imageHover}
+            sizes={sizes}
             className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity group-hover:opacity-100"
           />
         )}

@@ -6,7 +6,9 @@
 //   legales: © año, las estáticas y "Hecho con Hermes"
 import Link from 'next/link';
 import { Asterisk } from 'lucide-react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import type { Brand } from '@/lib/brand';
+import { SIZES } from '@/lib/fotos';
 import { hermes } from '@/lib/hermes';
 import { rutaDeEstatica } from '@/lib/estaticas';
 import { ROUTES } from '@/lib/links';
@@ -54,7 +56,7 @@ export async function Footer({ brand }: { brand: Brand }) {
       )}
 
       <div className={styles.marca} aria-hidden="true">
-        {brand.logo ? <img src={brand.logo} alt="" className={styles.logo} loading="lazy" /> : <span className={styles.wordmark}>{brand.name}</span>}
+        {brand.logo ? <img {...fotoProps(brand.logo, 'ficha', SIZES.logoDelPie)} alt="" className={styles.logo} loading="lazy" /> : <span className={styles.wordmark}>{brand.name}</span>}
       </div>
 
       <div className={styles.abajo}>

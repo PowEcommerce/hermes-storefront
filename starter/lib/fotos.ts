@@ -30,6 +30,8 @@ export const SIZES = {
    * más comunes necesitan 1081 px y bajarían la foto de 1440 en lugar de la de 1080.
    */
   detalle: '(min-width: 768px) 384px, 98vw',
+  /** El logo del header: 32 de alto (components/Header.tsx). Si el tuyo es muy apaisado, subilo. */
+  logo: '160px',
   carrito: '80px',
   buscador: '48px',
 } as const;

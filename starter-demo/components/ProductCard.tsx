@@ -10,6 +10,7 @@ import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import type { ProductCardData } from '@/lib/catalog';
 import { SIZES } from '@/lib/fotos';
 import { ROUTES } from '@/lib/links';
+import { SegundaFoto } from './SegundaFoto';
 import styles from './ProductCard.module.css';
 
 export function ProductGrid({ products, primeraFila = 0 }: { products: ProductCardData[]; primeraFila?: number }) {
@@ -59,7 +60,7 @@ export function ProductCard({
             decoding={prioridad ? 'sync' : 'async'}
           />
         )}
-        {p.imageHover && <img {...fotoProps(p.imageHover, 'tarjeta', sizes)} alt="" className={styles.imagenHover} loading="lazy" decoding="async" />}
+        {p.imageHover && <SegundaFoto src={p.imageHover} sizes={sizes} className={styles.imagenHover} />}
       </Link>
 
       <div className={styles.datos}>

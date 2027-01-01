@@ -99,6 +99,10 @@ dice para qué es la foto (`miniatura`, `tarjeta`, `ficha` o `banner`) y el
 navegador elige según la pantalla:
 [README del SDK](../packages/storefront/README.md), «Fotos».
 
+Una foto que se escapa (`<img src={p.image}>`) es un error de `npm run lint`, que dice
+qué usar. En una tienda que ya tenés: `npm i @hermesecommerce/storefront@latest` y sumá
+`reglasDeFotos`, de `@hermesecommerce/storefront/eslint`, a tu `eslint.config.mjs`.
+
 ---
 
 ## Deploy en Hermes
