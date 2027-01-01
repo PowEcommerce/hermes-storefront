@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // Las fotos las achica el CDN de Hermes (`@hermesecommerce/storefront/fotos`),
   // no el optimizador de Next: andan igual en Vercel, Cloudflare o un server.
   images: { unoptimized: true },
+  // `next dev` no le agrega su bloque a AGENTS.md: la guía de la tienda ya está ahí.
+  agentRules: false,
   // La raíz es esta carpeta (evita que Next adivine otra si hay lockfiles más arriba).
   turbopack: { root: __dirname },
   // nosniff, Referrer-Policy, X-Frame-Options y la CSP (en Report-Only por

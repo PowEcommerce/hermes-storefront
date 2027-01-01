@@ -42,6 +42,8 @@ const vw = (parte: number) => `${Math.round(parte * 10_000) / 100}vw`;
 export interface EnElBloque {
   /** Qué parte del ancho del bloque ocupa en compu (1 = entero). En celular va siempre entero. */
   parte?: number;
+  /** Desde qué ancho de ventana ocupa sólo esa parte; antes, el bloque entero. */
+  desde?: number;
   /**
    * La foto de compu, apaisada, llenando una caja alta en el celular: se ve sólo
    * una parte, así que hace falta una vez y media el ancho.
@@ -50,8 +52,9 @@ export interface EnElBloque {
 }
 
 /** El `sizes` de una foto en un bloque de la grilla de 12, a sangre (components/blocks/PageBlocks.tsx). */
-export function sizesDeBloque({ xs, md }: BlockSpan, { parte = 1, recortada = false }: EnElBloque = {}): string {
-  return `(min-width: 768px) ${vw((md / 12) * parte)}, ${vw((xs / 12) * A_SANGRE * (recortada ? 1.5 : 1))}`;
+export function sizesDeBloque({ xs, md }: BlockSpan, { parte = 1, desde = 768, recortada = false }: EnElBloque = {}): string {
+  const compu = desde > 768 ? `(min-width: ${desde}px) ${vw((md / 12) * parte)}, (min-width: 768px) ${vw(md / 12)}` : `(min-width: 768px) ${vw((md / 12) * parte)}`;
+  return `${compu}, ${vw((xs / 12) * A_SANGRE * (recortada ? 1.5 : 1))}`;
 }
 
 /** El de cada tarjeta en la fila de productos de «Armá tu bloque» (canvas/FilaDeTarjetas.module.css). */

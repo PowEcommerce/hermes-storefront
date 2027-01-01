@@ -359,7 +359,7 @@ import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/foto
 | `fotoSrcSet(src, uso, anchoOriginal?)` | El `srcSet`, o `undefined` si el CDN no la puede achicar |
 | `fotoSrc(src, uso, anchoOriginal?)` | Una sola dirección |
 | `fotoOriginal(src)` | El archivo original de una foto achicada |
-| `respaldarFotos()` | En el navegador: si el CDN no puede achicar una foto, muestra la original. Llamalo una vez, en un `useEffect` del layout |
+| `respaldarFotos()` | En el navegador: si el CDN no puede achicar una foto, muestra la original. Llamalo una vez, en un `useEffect` del layout. No alcanza al `poster` de un video ni a un fondo de CSS: el navegador no avisa si fallan |
 | `TAMANOS_DE_FOTO` | La lista, de sólo lectura |
 
 - Sólo achica JPG, PNG y WebP de `https://*.powcdn.com`. Otro sitio, un SVG, un GIF

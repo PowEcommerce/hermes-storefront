@@ -17,28 +17,70 @@ const RAIZ = join(__dirname, '..');
 const COMPU = 'https://mimarca.powcdn.com/uploads/compu.jpg';
 const CELULAR = 'https://mimarca.powcdn.com/uploads/celular.jpg';
 
-/** El código de la tienda: sin dependencias, lo que se genera ni las pruebas. */
+/** Cuántos px dice un `sizes` en una ventana de ese ancho. */
+function enPantalla(sizes: string, ventana: number): number {
+  const regla = sizes.split(', ').find((r) => ventana >= Number(r.match(/^\(min-width: (\d+)px\)/)?.[1] ?? 0)) ?? '';
+  const [, signo, px] = regla.match(/ ([+-]) ([\d.]+)px\)$/) ?? [];
+  const vw = regla.match(/([\d.]+)vw/)?.[1];
+  if (!vw) return Number(regla.match(/([\d.]+)px$/)?.[1]);
+  return (Number(vw) * ventana) / 100 + Number(`${signo ?? '+'}${px ?? 0}`);
+}
+
+/** El código de la tienda: sin dependencias, lo que se genera ni las pruebas (`test/`, la de la raíz). */
 function codigo(carpeta = RAIZ): string[] {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((e) => {
-    if (e.name.startsWith('.') || ['node_modules', 'out', 'test'].includes(e.name)) return [];
+    if (e.name.startsWith('.') || e.name === 'node_modules' || (carpeta === RAIZ && ['out', 'test'].includes(e.name))) return [];
     const ruta = join(carpeta, e.name);
     if (e.isDirectory()) return codigo(ruta);
-    return /\.(tsx?|jsx?|mjs|css|mdx?)$/.test(e.name) && !/\.md$/.test(e.name) ? [ruta] : [];
+    return /\.([cm]?[jt]sx?|css|s[ac]ss|less|json|html|mdx)$/.test(e.name) ? [ruta] : [];
   });
 }
-/** Un tamaño escrito a mano. `format=json` no es una foto: son sus medidas (lib/medidas.ts). */
-const aMano = (fuente: string) => /cdn-cgi\/image\/(?!format=json\b)/.test(fuente);
+
+/** Un tamaño escrito a mano. `format=json` solo no es una foto: son sus medidas (lib/medidas.ts). */
+const aMano = (fuente: string) =>
+  /cdn-cgi\/image(?!\/format=json(?![\w,]))/.test(fuente) ||
+  // `width=` suelto, para cambiarle el ancho a una ya armada. Con `height=` es una ventana (`window.open`).
+  fuente.split('\n').some((r) => /\bwidth=(\d|\\d|\[|\(|\$\{)/.test(r) && !/\bheight=/.test(r));
+/** El optimizador de Next: inventa anchos propios. */
+const conNextImage = (fuente: string) => /['"]next\/(legacy\/)?image['"]/.test(fuente);
 
 describe('los tamaños de las fotos no se escriben a mano', () => {
+  const con = (regla: (fuente: string) => boolean) =>
+    codigo().filter((a) => regla(readFileSync(a, 'utf8'))).map((a) => a.slice(RAIZ.length + 1));
+
+  it('mira todo el código de la tienda', () => {
+    const archivos = codigo().map((a) => a.slice(RAIZ.length + 1));
+    for (const a of ['app/layout.tsx', 'lib/fotos.ts', 'package.json']) expect(archivos).toContain(a);
+  });
+
   it('ningún archivo arma la dirección de una foto achicada: para eso está `@hermesecommerce/storefront/fotos`', () => {
-    const archivos = codigo();
-    expect(archivos.length).toBeGreaterThan(50);
-    expect(archivos.filter((a) => aMano(readFileSync(a, 'utf8'))).map((a) => a.slice(RAIZ.length + 1))).toEqual([]);
+    expect(con(aMano)).toEqual([]);
+  });
+
+  it('ni usa `next/image`', () => {
+    expect(con(conNextImage)).toEqual([]);
   });
 
   it('y si alguien lo hace, la prueba lo ve', () => {
-    for (const s of ['`${host}/cdn-cgi/image/width=500,quality=90/${ruta}`', 'url(/cdn-cgi/image/w=500/a.jpg)', '`/cdn-cgi/image/${opciones}/a.jpg`']) expect(aMano(s)).toBe(true);
-    expect(aMano('`${foto.origin}/cdn-cgi/image/format=json${foto.pathname}`')).toBe(false);
+    for (const s of [
+      '`${host}/cdn-cgi/image/width=500,quality=90/${ruta}`',
+      'url(/cdn-cgi/image/w=500/a.jpg)',
+      '`/cdn-cgi/image/${opciones}/a.jpg`',
+      "const BASE = '/cdn-cgi/image';",
+      '`${BASE}/width=${ancho}/a.jpg`',
+      '/cdn-cgi/image/format=json,width=500/a.jpg',
+      "fotoSrc(url, 'ficha').replace('width=1080', 'width=1200')",
+      "fotoSrc(url, 'ficha').replace(/width=\\d+/, tamano)",
+    ]) expect(aMano(s), s).toBe(true);
+    for (const s of [
+      '`${foto.origin}/cdn-cgi/image/format=json${foto.pathname}`',
+      '<img width={500} height={300} />',
+      '<meta name="viewport" content="width=device-width" />',
+      "window.open(url, '_blank', 'width=600,height=400')",
+      '@media (min-width: 768px) { a { width: 50% } }',
+    ]) expect(aMano(s), s).toBe(false);
+    expect(conNextImage("import Image from 'next/image';")).toBe(true);
+    expect(conNextImage('/// <reference types="next/image-types/global" />')).toBe(false);
   });
 });
 
@@ -103,10 +145,22 @@ describe('la foto de un bloque', () => {
     expect(html).not.toContain('cdn-cgi');
   });
 
+  // Proporciones y no medidas: si cambiás el ancho de la página y lib/fotos.ts, siguen valiendo.
   it('lo que mide según su lugar en la página', () => {
-    expect(sizesDeBloque({ xs: 12, md: 12 })).toBe('(min-width: 768px) 100vw, 98vw');
-    expect(sizesDeBloque({ xs: 6, md: 4 })).toBe('(min-width: 768px) 33.33vw, 49vw');
-    expect(sizesDeBloque({ xs: 12, md: 12 }, { parte: 0.4, recortada: true })).toBe('(min-width: 768px) 40vw, 147vw');
+    const entero = { xs: 12, md: 12 } as const;
+    const [compu, celular] = [enPantalla(sizesDeBloque(entero), 1440), enPantalla(sizesDeBloque(entero), 390)];
+    expect(compu).toBeGreaterThan(celular);
+    expect(celular).toBeLessThanOrEqual(390);
+    const mitad = sizesDeBloque({ xs: 6, md: 6 });
+    expect(enPantalla(mitad, 1440) / compu).toBeCloseTo(0.5, 1);
+    expect(enPantalla(mitad, 390) / celular).toBeCloseTo(0.5, 1);
+    const parte = sizesDeBloque(entero, { parte: 1 / 3 });
+    expect(enPantalla(parte, 1440) / compu).toBeCloseTo(1 / 3, 1);
+    expect(enPantalla(parte, 390)).toBe(celular);
+    expect(enPantalla(sizesDeBloque(entero, { recortada: true }), 390) / celular).toBeCloseTo(1.5, 1);
+    // Al 40% recién desde 992: a 800, todavía ocupa el bloque entero.
+    expect(enPantalla(sizesDeBloque(entero, { parte: 0.4, desde: 992 }), 800)).toBe(enPantalla(sizesDeBloque(entero), 800));
+    expect(enPantalla(sizesDeBloque(entero, { parte: 0.4, desde: 992 }), 1440)).toBe(enPantalla(sizesDeBloque(entero, { parte: 0.4 }), 1440));
   });
 });
 

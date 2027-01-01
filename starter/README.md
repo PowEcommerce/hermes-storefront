@@ -192,10 +192,12 @@ import { SIZES } from '@/lib/fotos';
 - Para un `<source>`, `fotoSrcSet(url, uso)`; donde entra una sola dirección (el
   `poster` de un video, un fondo de CSS), `fotoSrc(url, uso)`.
 - No escribas `/cdn-cgi/image/…` a mano ni uses `next/image`: `test/fotos.test.ts`
-  falla si aparece una dirección armada a mano.
+  falla si aparece cualquiera de los dos.
 - Un SVG, un GIF o una foto de otro sitio salen como están. Si el CDN no puede
   achicar una, se muestra la original
-  ([`RespaldoDeFotos`](./components/RespaldoDeFotos.tsx), en el layout).
+  ([`RespaldoDeFotos`](./components/RespaldoDeFotos.tsx), en el layout). El `poster`
+  de un video no tiene respaldo —el navegador no avisa si falla—: se ve el fondo
+  hasta que el video arranca.
 - Van con el archivo original el logo y las fotos pegadas en un texto del
   backoffice.
 

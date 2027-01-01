@@ -81,6 +81,7 @@ export async function BlockImage({
   altoFijo = false,
   span = ENTERO,
   parte,
+  desde,
   recortada = false,
   sizes,
   className = 'block h-auto w-full',
@@ -94,6 +95,7 @@ export async function BlockImage({
   recortada?: boolean;
   span?: BlockSpan;
   parte?: number;
+  desde?: number;
   sizes?: string;
   className?: string;
 }) {
@@ -103,7 +105,7 @@ export async function BlockImage({
   if (!principal) return null;
   const celular = mobile && mobile !== principal ? mobile : null;
   const lugar = altoFijo ? {} : await lugarDeLasFotos(principal, celular);
-  const mide = sizes ?? sizesDeBloque(span, { parte, recortada: recortada && !celular });
+  const mide = sizes ?? sizesDeBloque(span, { parte, desde, recortada: recortada && !celular });
   return (
     <picture>
       {celular && <source media="(max-width: 767px)" srcSet={fotoSrcSet(celular, 'banner', lugar.celular?.width) ?? celular} sizes={mide} {...lugar.celular} />}

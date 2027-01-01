@@ -4,6 +4,9 @@ Tienda de Hermes: Next.js (App Router) y `@hermesecommerce/storefront`. Cómo es
 armada, página por página: [`README.md`](./README.md). Antes de dar algo por
 terminado: `npm run typecheck && npm run lint && npm test`.
 
+La documentación de Next de esta versión está en `node_modules/next/dist/docs/`:
+mirala antes de escribir código de Next de memoria.
+
 ## Fotos
 
 - Toda foto de Hermes va con `fotoProps(url, uso, sizes)` de

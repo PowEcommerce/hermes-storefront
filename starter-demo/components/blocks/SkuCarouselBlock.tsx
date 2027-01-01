@@ -76,7 +76,7 @@ export function SkuCarouselBlock({
       {lateral ? (
         <div className={styles.conLateral}>
           <BlockLink href={b.href} className={styles.lateral}>
-            <BlockImage image={b.image} mobileImage={b.mobile_image} alt={tituloTexto ?? b.name ?? ''} priority={priority} span={b.span} parte={0.4} className={styles.lateralImagen} />
+            <BlockImage image={b.image} mobileImage={b.mobile_image} alt={tituloTexto ?? b.name ?? ''} priority={priority} span={b.span} parte={0.4} desde={992} className={styles.lateralImagen} />
           </BlockLink>
           <div className={styles.conLateralFila}>{contenido}</div>
         </div>
