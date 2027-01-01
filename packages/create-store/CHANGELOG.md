@@ -65,6 +65,9 @@ Las tiendas nuevas (demo y skeleton) nacen con:
 - El bloque **«Shop the Look»**.
 - La descripción del producto se dibuja como HTML, sanitizada, y Go Personal
   reconoce las rutas de la tienda.
+- **Go Personal: un pedido de contenido por vista**, también al buscar otra cosa
+  desde los resultados; el carrito pide el suyo al abrirse y después sólo
+  actualiza el estado (`components/GoPersonal.tsx`).
 - Skeleton: las páginas del backoffice, en `/info/<path>`.
 
 Una tienda ya creada queda igual hasta que copies esos archivos. Si venís de
