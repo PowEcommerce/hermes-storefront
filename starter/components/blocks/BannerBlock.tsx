@@ -11,7 +11,7 @@ export function BannerBlock({ block: b, priority }: BlockProps<'PageBlock::Banne
         </figcaption>
       )}
       <BlockLink href={b.href} className="block overflow-hidden rounded-brand" label={titulo ?? undefined}>
-        <BlockImage image={b.image} mobileImage={b.mobile_image} alt={titulo ?? b.name ?? ''} priority={priority} />
+        <BlockImage image={b.image} mobileImage={b.mobile_image} alt={titulo ?? b.name ?? ''} priority={priority} span={b.span} />
       </BlockLink>
     </figure>
   );

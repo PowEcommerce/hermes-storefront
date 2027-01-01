@@ -6,6 +6,7 @@ import { getGoPersonal } from '@/lib/gopersonal';
 import { getNavigationProgress } from '@/lib/navigation-progress';
 import { GoPersonal } from '@/components/GoPersonal';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
+import { RespaldoDeFotos } from '@/components/RespaldoDeFotos';
 import { Header } from '@/components/Header';
 import './globals.css';
 
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             mover apenas el mouse no pierda el click. */}
         <NavigationProgress {...barra} />
         <LinkClickGuard />
+        <RespaldoDeFotos />
         <Header brand={brand} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
         <footer className="border-t border-border py-8 text-center text-xs text-muted-fg">

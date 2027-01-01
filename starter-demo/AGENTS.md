@@ -1,0 +1,18 @@
+# Guía para agentes
+
+Tienda de Hermes: Next.js (App Router) y `@hermesecommerce/storefront`. Cómo está
+armada, página por página: [`README.md`](./README.md). Antes de dar algo por
+terminado: `npm run typecheck && npm run lint && npm test`.
+
+## Fotos
+
+- Toda foto de Hermes va con `fotoProps(url, uso, sizes)` de
+  `@hermesecommerce/storefront/fotos`. `uso` es `miniatura`, `tarjeta`, `ficha` o
+  `banner`; `sizes` sale de `lib/fotos.ts` y es lo que mide la caja en la pantalla.
+- **No inventes tamaños**: ni otro ancho, ni otra calidad, ni un
+  `/cdn-cgi/image/width=…` escrito a mano, ni `next/image`. Cada combinación de
+  foto, ancho y calidad se factura todos los meses, por cada foto del catálogo. Si
+  ninguno queda justo, usá el uso más parecido. `test/fotos.test.ts` lo controla.
+- Si cambiás una grilla (columnas, márgenes), actualizá su línea en `lib/fotos.ts`.
+- Conservá `alt`, `loading` y `fetchPriority`: sólo la primera foto de la página
+  carga con prioridad.

@@ -1,5 +1,15 @@
 # Changelog de @hermesecommerce/create-store
 
+## Sin publicar
+
+- Templates (demo y skeleton): las **fotos salen achicadas del CDN de Hermes**, en
+  los tamaños fijos de la plataforma (`@hermesecommerce/storefront/fotos`), en lugar
+  de los archivos originales. Lo que mide cada una está en `lib/fotos.ts`; si el CDN
+  no puede achicar una, se muestra la original (`components/RespaldoDeFotos.tsx`), y
+  `test/fotos.test.ts` no deja escribir un tamaño a mano. Necesitan la próxima
+  versión de `@hermesecommerce/storefront`.
+- Las tiendas nuevas traen `AGENTS.md`, la guía para programar con un agente.
+
 ## 0.9.0
 
 Las tiendas nuevas (demo y skeleton) nacen con:

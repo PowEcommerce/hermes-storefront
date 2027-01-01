@@ -10,6 +10,7 @@ import { categoryProductsForBlocks, getBloquesDeCategoria, productsForBlocks } f
 import { cardFromListado, elegidos, facetasDe, paginas, queryDeLaUrl, RESERVADOS } from '@/lib/catalog';
 import { migasDeCategoria } from '@/lib/categorias';
 import { esNoEncontrado } from '@/lib/errors';
+import { SIZES } from '@/lib/fotos';
 import { franjaVacia, todosLosBloques, type Franja } from '@/lib/franja';
 import { getMedicion } from '@/lib/gtm';
 import { listadoJsonLd, migasJsonLd, preguntasJsonLd } from '@/lib/jsonld';
@@ -145,7 +146,7 @@ export async function Plp({ slug, pagina, searchParams: sp, borrador }: { slug: 
         </aside>
         <section aria-label="Productos">
           <MedirListado evento={evento}>
-            <ProductGrid products={productos} />
+            <ProductGrid products={productos} sizes={SIZES.grillaConFiltros} />
           </MedirListado>
           <Pagination base={base} searchParams={sp} page={pagina} pages={total} enLaRuta />
         </section>

@@ -2,8 +2,8 @@ import type { NextConfig } from 'next';
 import { reglasDeHeaders } from './lib/security-headers';
 
 const nextConfig: NextConfig = {
-  // Las imágenes vienen del CDN de cada marca: usamos <img> directo para no
-  // depender del optimizador (anda igual en Vercel, Cloudflare o un server).
+  // Las fotos las achica el CDN de Hermes (`@hermesecommerce/storefront/fotos`),
+  // no el optimizador de Next: andan igual en Vercel, Cloudflare o un server.
   images: { unoptimized: true },
   // La raíz es esta carpeta (evita que Next adivine otra si hay lockfiles más arriba).
   turbopack: { root: __dirname },

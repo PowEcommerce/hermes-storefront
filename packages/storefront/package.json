@@ -88,6 +88,16 @@
         "default": "./dist/navigation.cjs"
       }
     },
+    "./fotos": {
+      "import": {
+        "types": "./dist/fotos.d.ts",
+        "default": "./dist/fotos.js"
+      },
+      "require": {
+        "types": "./dist/fotos.d.cts",
+        "default": "./dist/fotos.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

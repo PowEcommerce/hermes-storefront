@@ -1,3 +1,4 @@
+import { fotoSrc } from '@hermesecommerce/storefront/fotos';
 import { LazyVideo } from './LazyVideo';
 import { BlockLink, texto, type BlockProps } from './shared';
 
@@ -34,7 +35,7 @@ export function VideoBlock({ block: b, priority }: BlockProps<'PageBlock::Video'
   if (video)
     return (
       <BlockLink href={b.href} className="block overflow-hidden rounded-brand" label={texto(b.title) ?? undefined}>
-        <LazyVideo src={video} mobileSrc={mp4Mobile} poster={texto(b.image)} eager={priority} />
+        <LazyVideo src={video} mobileSrc={mp4Mobile} poster={fotoSrc(texto(b.image), 'banner')} eager={priority} />
       </BlockLink>
     );
 

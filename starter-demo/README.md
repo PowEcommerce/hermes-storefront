@@ -160,9 +160,9 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
 - **RichText:** el HTML del backoffice se **sanitiza en el servidor**
   ([`lib/sanitize.ts`](./lib/sanitize.ts), `sanitize-html` con lista blanca:
   sin `<script>`, `on*`, `style`; iframes sólo de YouTube/Vimeo).
-- **Imágenes:** originales del CDN de la marca con `<img>`/`<picture>`
-  (arte mobile hasta 767px), sin optimizador (sin costo de transformación).
-  Sólo el primer bloque carga con prioridad; el resto, lazy.
+- **Imágenes:** en los tamaños fijos del CDN (ver [Fotos](#fotos)), con
+  `<img>`/`<picture>` (arte mobile hasta 767px). Sólo el primer bloque carga con
+  prioridad; el resto, lazy.
 - **Links:** `resolveHref` ([`lib/links.ts`](./lib/links.ts)) pasa los links
   absolutos al dominio de la marca (`HERMES_BRAND_HOSTS`) a rutas de la
   tienda y agrega `https://` a los que vienen sin esquema. Las rutas salen
@@ -174,6 +174,41 @@ con [`components/blocks/PageBlocks.tsx`](./components/blocks/PageBlocks.tsx):
   home armada con su nombre, destacados y categorías. En `hermes dev` lleva
   un aviso («Esta es la home de ejemplo: cargá la tuya desde el admin
   (Contenido › Página de inicio)»); en producción, no.
+
+### Fotos
+
+Las fotos las achica el CDN de Hermes, en AVIF o WebP según el navegador. Los
+tamaños son **fijos y los mismos para todas las tiendas**: cada combinación de
+foto, ancho y calidad se factura una vez por mes, y un ancho inventado se
+multiplica por todo el catálogo. Por eso no se pide un ancho: se dice para qué es
+la foto.
+
+```tsx
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
+import { SIZES } from '@/lib/fotos';
+
+<img {...fotoProps(p.image, 'tarjeta', SIZES.grilla)} alt={p.title} loading="lazy" />
+```
+
+| Uso | Para qué | Anchos |
+|---|---|---|
+| `miniatura` | carrito, buscador, listas chicas | 128, 256, 360, 480 |
+| `tarjeta` | tarjeta de producto, categorías | 360, 480, 664 |
+| `ficha` | la foto grande del producto | 880, 1080, 1440 |
+| `banner` | banners, heros y fotos de los bloques | 768, 1080, 1440, 2000, 2880 |
+
+- El tercer dato es el `sizes`: **lo que mide la caja en la pantalla**, no el
+  tamaño de la foto. Están todos en [`lib/fotos.ts`](./lib/fotos.ts): si cambiás
+  una grilla, cambiá su línea.
+- Para un `<source>`, `fotoSrcSet(url, uso)`; donde entra una sola dirección (el
+  `poster` de un video, un fondo de CSS), `fotoSrc(url, uso)`.
+- No escribas `/cdn-cgi/image/…` a mano ni uses `next/image`: `test/fotos.test.ts`
+  falla si aparece una dirección armada a mano.
+- Un SVG, un GIF o una foto de otro sitio salen como están. Si el CDN no puede
+  achicar una, se muestra la original
+  ([`RespaldoDeFotos`](./components/RespaldoDeFotos.tsx), en el layout).
+- Van con el archivo original el logo y las fotos pegadas en un texto del
+  backoffice.
 
 ### SEO
 

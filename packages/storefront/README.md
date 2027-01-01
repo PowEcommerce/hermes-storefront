@@ -330,6 +330,44 @@ La barra sigue al router de Next: `<Link>`, `router.push`, atrás y adelante. Un
 `<a>` común o un formulario recargan la página entera, y ahí avisa el navegador.
 No agrega estilos inline al HTML, así que anda con una CSP con nonce.
 
+### Fotos (`@hermesecommerce/storefront/fotos`)
+
+El CDN de Hermes achica las fotos y elige el formato (AVIF o WebP). Los tamaños
+son una **lista cerrada**: cada combinación de foto, ancho y calidad se factura una
+vez por mes, así que no se pide un ancho, se dice para qué es la foto.
+
+| Uso | Anchos | Calidad |
+|---|---|---|
+| `miniatura` | 128, 256, 360, 480 | 78 |
+| `tarjeta` | 360, 480, 664 | 78 |
+| `ficha` | 880, 1080, 1440 | 85 |
+| `banner` | 768, 1080, 1440, 2000, 2880 | 85 |
+
+```tsx
+import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
+
+// `sizes`: lo que mide la caja en la pantalla.
+<img {...fotoProps(p.image_url, 'tarjeta', '(min-width: 768px) 25vw, 50vw')} alt={p.title} loading="lazy" />
+
+<source media="(max-width: 767px)" srcSet={fotoSrcSet(b.mobile_image, 'banner')} sizes="100vw" />
+<video poster={fotoSrc(b.image, 'banner')} />
+```
+
+| | |
+|---|---|
+| `fotoProps(src, uso, sizes, anchoOriginal?)` | `{ src, srcSet, sizes }` para un `<img>` |
+| `fotoSrcSet(src, uso, anchoOriginal?)` | El `srcSet`, o `undefined` si el CDN no la puede achicar |
+| `fotoSrc(src, uso, anchoOriginal?)` | Una sola dirección |
+| `fotoOriginal(src)` | El archivo original de una foto achicada |
+| `respaldarFotos()` | En el navegador: si el CDN no puede achicar una foto, muestra la original. Llamalo una vez, en un `useEffect` del layout |
+| `TAMANOS_DE_FOTO` | La lista, de sólo lectura |
+
+- Sólo achica JPG, PNG y WebP de `https://*.powcdn.com`. Otro sitio, un SVG, un GIF
+  o una que ya viene achicada vuelven tal cual.
+- `anchoOriginal` es lo que mide el archivo, si lo sabés: el CDN no agranda, y los
+  anchos que lo pasan serían los mismos bytes cobrados de nuevo.
+- Sin TypeScript, un uso que no existe cae en el más parecido: nunca en un ancho nuevo.
+
 ### `content` (page blocks, landings, estáticas)
 | Método | Endpoint | Tags |
 |---|---|---|

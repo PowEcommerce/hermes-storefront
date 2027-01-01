@@ -90,6 +90,15 @@ la prende, la apaga y le elige el color en Hermes; si no eligió uno, el color e
 a una tienda que ya tenés:
 [README del SDK](../packages/storefront/README.md), «Barra de carga y clicks».
 
+### Las fotos, en tamaños fijos
+
+Las tiendas nuevas piden las fotos ya achicadas al CDN de Hermes, en AVIF o WebP.
+Los tamaños son los mismos para todas y **no se pueden agregar otros**: cada
+combinación de foto, ancho y calidad se factura una vez por mes. En el código se
+dice para qué es la foto (`miniatura`, `tarjeta`, `ficha` o `banner`) y el
+navegador elige según la pantalla:
+[README del SDK](../packages/storefront/README.md), «Fotos».
+
 ---
 
 ## Deploy en Hermes
