@@ -6,6 +6,7 @@
 // resuelven los links (dominio propio → ruta de la tienda).
 import sanitizeHtml from 'sanitize-html';
 import { resolveHref, type ResolveHrefOptions } from '@hermesecommerce/storefront';
+import { fotoSrc } from '@hermesecommerce/storefront/fotos';
 import { esContacto } from './links';
 
 const TAGS = [
@@ -22,6 +23,13 @@ const TAGS = [
  * o una negrita), son los que escribió la marca y se dibujan con `pre-line`.
  */
 export const conRenglonesPropios = (html: string) => /<(p|br|div|section|ul|ol|table|h[1-6])\b/i.test(html);
+
+/**
+ * La foto de un texto, achicada por el CDN. Una sola dirección y no un `srcSet`:
+ * sin `width`, la foto se ve de su tamaño, y con `sizes` una chica cambiaría de
+ * tamaño según la pantalla.
+ */
+const fotoDeTexto = (src: string, ancho?: string) => fotoSrc(src, Number(ancho) > 0 && Number(ancho) <= 332 ? 'tarjeta' : 'banner');
 
 export function sanitizarHtml(html: string | null | undefined, links: ResolveHrefOptions = {}): string {
   if (!html || !html.trim()) return '';
@@ -60,7 +68,7 @@ export function sanitizarHtml(html: string | null | undefined, links: ResolveHre
       },
       img: (tag, attribs) => ({
         tagName: 'img',
-        attribs: { ...attribs, loading: 'lazy', decoding: 'async' },
+        attribs: { ...attribs, ...(attribs.src && { src: fotoDeTexto(attribs.src, attribs.width) }), loading: 'lazy', decoding: 'async' },
       }),
       iframe: (tag, attribs) => ({
         tagName: 'iframe',

@@ -99,6 +99,29 @@ dice para qué es la foto (`miniatura`, `tarjeta`, `ficha` o `banner`) y el
 navegador elige según la pantalla:
 [README del SDK](../packages/storefront/README.md), «Fotos».
 
+Una foto que se escapa (`<img src={p.image}>`) es un error de `npm run lint`, que dice
+qué usar.
+
+**En una tienda que ya tenés**: `npm i @hermesecommerce/storefront@latest`, sumá
+`reglasDeFotos`, de `@hermesecommerce/storefront/eslint`, a tu `eslint.config.mjs` y
+corré `npm run lint`. La primera vez va a marcar todo lo que hoy baja la foto original.
+Se arregla así:
+
+| Lo que marca | Cómo queda |
+|---|---|
+| `<img src={p.image}>`, con o sin `srcSet` | `<img {...fotoProps(p.image, 'tarjeta', '25vw')}>`: el tercero es cuánto ocupa en la pantalla (`sizes`) |
+| `<source srcSet={foto}>` | `srcSet={fotoSrcSet(foto, 'banner') ?? foto}`, con su `sizes` |
+| `poster={poster}`, `url(${foto})`, `new Image().src = foto` | `fotoSrc(foto, 'banner')` |
+| `next/image` o un ancho escrito (`/cdn-cgi/image/width=…`) | `fotoProps`, con la dirección original |
+| `<img {...props}>` en un componente tuyo | que reciba la foto y llame a `fotoProps` adentro |
+
+La regla mira un archivo por vez. Si la dirección ya viene achicada de otro lado (un
+`poster` que armó el servidor, por ejemplo), la marca igual: envolvela con
+`fotoSrc(poster, 'banner')`, que sobre una ya achicada no le hace nada. Lo mismo con un
+ícono que llega por props: las funciones devuelven como está lo que no es del CDN. No
+marca los archivos de la tienda escritos en el código, importados o en una lista del
+mismo archivo.
+
 ---
 
 ## Deploy en Hermes

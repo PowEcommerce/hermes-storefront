@@ -392,12 +392,29 @@ import { fotoProps, fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/foto
 | `fotoSrc(src, uso, anchoOriginal?)` | Una sola dirección |
 | `fotoOriginal(src)` | El archivo original de una foto achicada |
 | `respaldarFotos()` | En el navegador: si el CDN no puede achicar una foto, muestra la original. Llamalo una vez, en un `useEffect` del layout. No alcanza al `poster` de un video ni a un fondo de CSS: el navegador no avisa si fallan |
+| `esperarSegundaFoto(img, pedir)` | En el navegador: cuándo pedir la foto del hover de una tarjeta. Llama a `pedir` cuando ya bajaron las que se ven, o al pasar el mouse; en una pantalla táctil, nunca. Desde la 0.9.0 |
 | `TAMANOS_DE_FOTO` | La lista, de sólo lectura |
 
 - Sólo achica JPG, PNG y WebP de `https://*.powcdn.com`. Otro sitio, un SVG, un GIF
   o una que ya viene achicada vuelven tal cual.
 - `anchoOriginal` es lo que mide el archivo, si lo sabés: el CDN no agranda, y los
   anchos que lo pasan serían los mismos bytes cobrados de nuevo.
+
+**Que no se escape ninguna** (desde la 0.9.0). Una foto sin achicar se ve igual y pesa
+varias veces más. Con esto en `eslint.config.mjs`, `<img src={p.image}>` es un error que
+dice qué usar; también un `poster`, un `url(…)`, un ancho a mano o `next/image`:
+
+```js
+import { reglasDeFotos } from '@hermesecommerce/storefront/eslint';
+
+export default defineConfig([...nextVitals, ...nextTs, reglasDeFotos]);
+```
+
+- Las escritas en el código (`src="/logo.svg"`), las importadas y las de una lista o un
+  mapa del mismo archivo (`ICONOS[tipo]`) no se tocan. La que sale de otra variable va con
+  `fotoProps` aunque sea de otro sitio: vuelve como está.
+- Si envolvés `fotoProps` en una función tuya, sumala:
+  `{ ...reglasDeFotos, rules: { 'hermes/foto-achicada': ['error', { funciones: ['miFoto'] }] } }`.
 - Sin TypeScript, un uso que no existe cae en el más parecido: nunca en un ancho nuevo.
 
 ### `content` (page blocks, landings, estáticas)

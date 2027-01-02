@@ -1,6 +1,6 @@
 {
   "name": "@hermesecommerce/storefront",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "SDK TypeScript de la Storefront API v2 de Pow/Hermes para storefronts headless.",
   "license": "MIT",
   "repository": {
@@ -108,6 +108,16 @@
         "default": "./dist/fotos.cjs"
       }
     },
+    "./eslint": {
+      "import": {
+        "types": "./dist/eslint.d.ts",
+        "default": "./dist/eslint.js"
+      },
+      "require": {
+        "types": "./dist/eslint.d.cts",
+        "default": "./dist/eslint.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -147,6 +157,7 @@
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
     "js-yaml": "^4.3.2",
     "jsdom": "^27.4.0",
     "openapi-typescript": "^7.13.0",

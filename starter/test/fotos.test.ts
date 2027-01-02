@@ -1,15 +1,17 @@
 // Las fotos salen del CDN en los tamaños fijos de la plataforma, y nadie inventa otros.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ESLint } from 'eslint';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { text } from 'node:stream/consumers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fotoSrcSet } from '@hermesecommerce/storefront/fotos';
+import { fotoSrc, fotoSrcSet } from '@hermesecommerce/storefront/fotos';
 import { ProductCard } from '../components/ProductCard';
 import type { ProductCardData } from '../lib/catalog';
 import { SIZES, sizesDeBloque } from '../lib/fotos';
+import { sanitizarHtml } from '../lib/sanitize';
 
 vi.mock('server-only', () => ({}));
 
@@ -84,23 +86,52 @@ describe('los tamaños de las fotos no se escriben a mano', () => {
   });
 });
 
+describe('ninguna foto sale sin achicar', () => {
+  const REGLA = 'hermes/foto-achicada';
+  const eslint = new ESLint({ cwd: RAIZ, ruleFilter: ({ ruleId }) => ruleId === REGLA });
+
+  it('en todo el código de la tienda', async () => {
+    const malas = (await eslint.lintFiles(['.'])).flatMap((r) => r.messages.map((m) => `${r.filePath.slice(RAIZ.length + 1)}:${m.line} ${m.message}`));
+    expect(malas).toEqual([]);
+  }, 60_000);
+
+  it('y si alguien pone una suelta, el lint la ve y dice qué usar', async () => {
+    const marca = async (codigo: string) => (await eslint.lintText(codigo, { filePath: join(RAIZ, 'components/Nuevo.tsx') }))[0].messages;
+    const [suelta, ...mas] = await marca('export const Foto = ({ p }: { p: { image: string } }) => <img src={p.image!} alt="" />;');
+    expect(mas).toEqual([]);
+    expect(suelta).toMatchObject({ ruleId: REGLA, severity: 2, message: expect.stringContaining('fotoProps(src, uso, sizes)') });
+    expect(await marca('export const Foto = ({ p }: { p: { image: string } }) => <img {...fotoProps(p.image!, "tarjeta", "25vw")} alt="" />;')).toEqual([]);
+  }, 60_000);
+
+  it('ni las que vienen en un texto del backoffice', () => {
+    const img = (atributos: string) => sanitizarHtml(`<p><img src="${COMPU}"${atributos} /></p>`);
+    expect(img('')).toBe(`<p><img src="${fotoSrc(COMPU, 'banner')}" loading="lazy" decoding="async" /></p>`);
+    expect(img(' width="300" srcset="https://ejemplo.test/b.jpg 2x"')).toBe(`<p><img src="${fotoSrc(COMPU, 'tarjeta')}" width="300" loading="lazy" decoding="async" /></p>`);
+  });
+});
+
 describe('la tarjeta de producto', () => {
   const producto: ProductCardData = {
     key: '1', slug: 'remera', title: 'Remera', image: COMPU, imageHover: CELULAR, price: '$ 1', compareAt: null, colors: [],
   };
   const imgs = (props: object = {}) => renderToStaticMarkup(createElement(ProductCard, { product: producto, ...props })).match(/<img[^>]*>/g) ?? [];
 
-  it('las dos fotos, en los tamaños de `tarjeta` y con lo que mide la grilla', () => {
-    const [foto, hover] = imgs();
-    for (const [img, src] of [[foto, COMPU], [hover, CELULAR]]) {
-      expect(img).toContain(`srcSet="${fotoSrcSet(src, 'tarjeta')}"`);
-      expect(img).toContain(`sizes="${SIZES.grilla}"`);
-      expect(img).toContain('loading="lazy"');
-    }
+  it('la primera foto, en los tamaños de `tarjeta` y con lo que mide la grilla', () => {
+    const [foto] = imgs();
+    expect(foto).toContain(`srcSet="${fotoSrcSet(COMPU, 'tarjeta')}"`);
+    expect(foto).toContain(`sizes="${SIZES.grilla}"`);
+    expect(foto).toContain('loading="lazy"');
+  });
+
+  it('la del hover no se pide al entrar (components/SegundaFoto.tsx)', () => {
+    const [, hover, ...mas] = imgs();
+    expect(hover).toMatch(/^<img alt=""/);
+    expect(hover).not.toMatch(/src/i);
+    expect(mas).toEqual([]);
   });
 
   it('en otra grilla, con lo que mide ahí', () => {
-    for (const img of imgs({ sizes: SIZES.carrusel })) expect(img).toContain(`sizes="${SIZES.carrusel}"`);
+    expect(imgs({ sizes: SIZES.carrusel })[0]).toContain(`sizes="${SIZES.carrusel}"`);
   });
 
   it('una foto que no es del CDN sale como está', () => {

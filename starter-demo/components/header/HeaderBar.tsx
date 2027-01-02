@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Menu, Search, ShoppingBag, User } from 'lucide-react';
+import { fotoProps } from '@hermesecommerce/storefront/fotos';
 import { CartBadge } from '@/components/CartBadge';
 import type { PanelVacio } from '@/lib/buscador';
+import { SIZES } from '@/lib/fotos';
 import { MegaMenu } from './MegaMenu';
 import { MobileNav } from './MobileNav';
 import { SearchPanel } from './SearchPanel';
@@ -87,7 +89,7 @@ export function HeaderBar({
         <header className={styles.header}>
           <Link href="/" className={styles.logo} aria-label={`${marca.name} — inicio`}>
             {marca.logo ? (
-              <img src={marca.logo} alt={marca.name} className={styles.logoImagen} />
+              <img {...fotoProps(marca.logo, 'miniatura', SIZES.logo)} alt={marca.name} className={styles.logoImagen} />
             ) : (
               <span className={styles.logoTexto}>{marca.name}</span>
             )}

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { fotoSrc } from '@hermesecommerce/storefront/fotos';
 
 /**
  * mp4 muteado en loop (como un gif): los <source> se ponen recién cuando el
@@ -61,7 +62,7 @@ export function LazyVideo({
       loop
       playsInline
       preload="none"
-      poster={poster || undefined}
+      poster={fotoSrc(poster, 'banner') || undefined}
       aria-label={etiqueta}
       className="block h-auto w-full"
     >

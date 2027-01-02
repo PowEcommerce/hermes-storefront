@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
-import { fotoOriginal, fotoProps, fotoSrc, fotoSrcSet, respaldarFotos, TAMANOS_DE_FOTO, type UsoDeFoto } from '../src/fotos';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { esperarSegundaFoto, fotoOriginal, fotoProps, fotoSrc, fotoSrcSet, respaldarFotos, TAMANOS_DE_FOTO, type UsoDeFoto } from '../src/fotos';
 
 const HOST = 'https://mimarca.powcdn.com';
 const FOTO = `${HOST}/uploads/remera_1.jpg`;
@@ -162,5 +162,74 @@ describe('respaldarFotos: si el CDN no puede, la original', () => {
       img.dispatchEvent(new Event('error'));
       expect(img.outerHTML).toBe(antes);
     }
+  });
+});
+
+describe('esperarSegundaFoto', () => {
+  const soltar: (() => void)[] = [];
+  /** Una tarjeta con su primera foto (bajando) y el lugar de la segunda. */
+  const tarjeta = (arriba = 0) => {
+    document.body.insertAdjacentHTML('beforeend', '<article><a><img><img></a></article>');
+    const article = document.body.lastElementChild as HTMLElement;
+    const [primera, segunda] = Array.from(article.querySelectorAll('img'));
+    Object.defineProperty(primera, 'complete', { value: false, configurable: true });
+    primera.getBoundingClientRect = () => ({ width: 10, height: 10, top: arriba, bottom: arriba + 10, left: 0, right: 10 }) as DOMRect;
+    const pedir = vi.fn();
+    soltar.push(esperarSegundaFoto(segunda, pedir));
+    const baja = (aviso = 'load') => {
+      Object.defineProperty(primera, 'complete', { value: true, configurable: true });
+      primera.dispatchEvent(new Event(aviso));
+    };
+    return { article, pedir, baja, soltar: soltar.at(-1)! };
+  };
+  const conMouse = (si: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(hover: hover)' && si }));
+
+  beforeEach(() => conMouse(true));
+  afterEach(() => {
+    for (const s of soltar.splice(0)) s();
+    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
+  });
+
+  it('espera a todas las que se ven, también a la que falla', async () => {
+    const [a, b] = [tarjeta(), tarjeta(20)];
+    a.baja();
+    await Promise.resolve();
+    expect(a.pedir).not.toHaveBeenCalled();
+    b.baja('error');
+    expect(a.pedir).toHaveBeenCalledTimes(1);
+    expect(b.pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('una más abajo no frena a las demás, y espera a la primera de su tarjeta', () => {
+    const [a, lejos] = [tarjeta(), tarjeta(5000)];
+    a.baja();
+    expect(a.pedir).toHaveBeenCalledTimes(1);
+    expect(lejos.pedir).not.toHaveBeenCalled();
+    lejos.baja();
+    expect(lejos.pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('al pasar el mouse la pide ya, una sola vez', () => {
+    const a = tarjeta();
+    a.article.dispatchEvent(new Event('pointerenter'));
+    a.article.dispatchEvent(new Event('pointerenter'));
+    a.baja();
+    expect(a.pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('en una pantalla táctil, nunca', () => {
+    conMouse(false);
+    const a = tarjeta();
+    a.article.dispatchEvent(new Event('pointerenter'));
+    a.baja();
+    expect(a.pedir).not.toHaveBeenCalled();
+  });
+
+  it('si la tarjeta se va, deja de esperar', () => {
+    const a = tarjeta();
+    a.soltar();
+    a.baja();
+    expect(a.pedir).not.toHaveBeenCalled();
   });
 });

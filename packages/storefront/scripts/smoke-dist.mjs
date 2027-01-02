@@ -134,6 +134,16 @@ for (const f of ['../dist/fotos.js', '../dist/fotos.cjs']) {
 }
 console.log('fotos: OK');
 
+// El subpath /eslint (la regla de las fotos) lo carga ESLint: sin dependencias, en ESM y CJS.
+for (const m of [await import('../dist/eslint.js'), require('../dist/eslint.cjs')]) {
+  assert.equal(m.reglasDeFotos.rules['hermes/foto-achicada'], 'error');
+  assert.equal(typeof m.reglasDeFotos.plugins.hermes.rules['foto-achicada'].create, 'function');
+}
+for (const f of ['../dist/eslint.js', '../dist/eslint.cjs']) {
+  assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /^\s*import\s|^[^/]*\brequire\(/m, `${f}: sin dependencias`);
+}
+console.log('eslint: OK');
+
 // El subpath /opennext (la caché del hosting) carga y arma la configuración en ESM y CJS.
 for (const m of [await import('../dist/opennext.js'), require('../dist/opennext.cjs')]) {
   const c = m.hermesCache();
